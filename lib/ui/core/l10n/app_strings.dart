@@ -36,8 +36,11 @@ class AppStrings {
       : 'Pick files here or drag and drop in your PC browser.';
   String get outgoing => isTr ? 'Cihaz → PC' : 'Device → PC';
   String get incoming => isTr ? 'PC → Cihaz' : 'PC → Device';
-  String get pathCopied =>
-      isTr ? 'Dosya yolu kopyalandı' : 'File path copied';
+  String get saveOrShare => isTr ? 'Kaydet / Paylaş' : 'Save / Share';
+  String get savedFolderHint =>
+      isTr ? 'Dosyalar › Portline klasöründe' : 'Saved in Files › Portline';
+  String get fileNotFound =>
+      isTr ? 'Dosya cihazda bulunamadı' : 'File not found on device';
 
   String get clipboardHeader => isTr ? 'Canlı Pano' : 'Live Clipboard';
   String get clipboardHint => isTr

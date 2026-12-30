@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../domain/models/transfer_item.dart';
 import '../../../core/l10n/app_strings.dart';
@@ -270,21 +273,37 @@ class TransferView extends StatelessWidget {
                 return _TransferRow(
                   item: item,
                   strings: strings,
-                  onCopyPath: () {
-                    Clipboard.setData(ClipboardData(text: item.path));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(strings.pathCopied),
-                        duration: const Duration(seconds: 1),
-                      ),
-                    );
-                  },
+                  onShareOrSave: () => _shareOrSaveFile(context, item),
                   onDelete: () => viewModel.removeFile(item.id),
                 );
               },
             ),
           ),
       ],
+    );
+  }
+
+  Future<void> _shareOrSaveFile(BuildContext context, TransferItem item) async {
+    final file = File(item.path);
+    if (!await file.exists()) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(strings.fileNotFound),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box != null
+        ? box.localToGlobal(Offset.zero) & box.size
+        : const Rect.fromLTWH(0, 0, 100, 100);
+
+    await Share.shareXFiles(
+      [XFile(item.path, mimeType: item.mimeType, name: item.name)],
+      sharePositionOrigin: origin,
     );
   }
 
@@ -530,13 +549,13 @@ class _TransferRow extends StatelessWidget {
   const _TransferRow({
     required this.item,
     required this.strings,
-    required this.onCopyPath,
+    required this.onShareOrSave,
     required this.onDelete,
   });
 
   final TransferItem item;
   final AppStrings strings;
-  final VoidCallback onCopyPath;
+  final VoidCallback onShareOrSave;
   final VoidCallback onDelete;
 
   @override
@@ -544,69 +563,86 @@ class _TransferRow extends StatelessWidget {
     final c = context.colors;
     final isIncoming = item.direction == TransferDirection.incoming;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: isIncoming ? c.accentSoft : c.surfaceAlt,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              item.extension.length > 4
-                  ? item.extension.substring(0, 4)
-                  : item.extension,
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: isIncoming ? c.accent : c.ink,
+    return InkWell(
+      onTap: onShareOrSave,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: isIncoming ? c.accentSoft : c.surfaceAlt,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                item.extension.length > 4
+                    ? item.extension.substring(0, 4)
+                    : item.extension,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: isIncoming ? c.accent : c.ink,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: c.ink,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: c.ink,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${item.formattedSize}  •  ${isIncoming ? strings.incoming : strings.outgoing}',
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 11.5,
-                    color: c.inkSecondary,
+                  const SizedBox(height: 2),
+                  Text(
+                    '${item.formattedSize}  •  ${isIncoming ? strings.incoming : strings.outgoing}',
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11.5,
+                      color: c.inkSecondary,
+                    ),
                   ),
-                ),
-              ],
+                  if (isIncoming) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      strings.savedFolderHint,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: c.inkTertiary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
-          IconButton(
-            icon: Icon(CupertinoIcons.folder, size: 17, color: c.inkSecondary),
-            tooltip: strings.pathCopied,
-            onPressed: onCopyPath,
-            visualDensity: VisualDensity.compact,
-          ),
-          IconButton(
-            icon: Icon(CupertinoIcons.xmark, size: 16, color: c.inkTertiary),
-            onPressed: onDelete,
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
+            IconButton(
+              icon: Icon(
+                CupertinoIcons.share,
+                size: 18,
+                color: isIncoming ? c.accent : c.inkSecondary,
+              ),
+              tooltip: strings.saveOrShare,
+              onPressed: onShareOrSave,
+              visualDensity: VisualDensity.compact,
+            ),
+            IconButton(
+              icon: Icon(CupertinoIcons.xmark, size: 16, color: c.inkTertiary),
+              onPressed: onDelete,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
       ),
     );
   }
