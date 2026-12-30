@@ -1,5 +1,6 @@
 /// Embedded Swiss-utility HTML/CSS/JS companion interface served directly to
-/// Windows / Mac / Linux browsers over local Wi-Fi — zero cloud, zero install.
+/// Windows / Mac / Linux browsers over local Wi-Fi — featuring a tactile iPhone
+/// hardware dropzone so PC users drop files straight onto the iPhone screen.
 String buildWebCompanionHtml({
   required String deviceName,
   required bool pinRequired,
@@ -20,6 +21,7 @@ String buildWebCompanionHtml({
       --ink: #171614;
       --ink-muted: #6B6963;
       --accent: #D94E28;
+      --accent-soft: #FBECE7;
       --accent-hover: #BF4220;
       --green: #1F7A4D;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -34,72 +36,163 @@ String buildWebCompanionHtml({
       -webkit-font-smoothing: antialiased;
     }
     .shell {
-      max-width: 960px;
+      max-width: 1000px;
       margin: 0 auto;
-      padding: 32px 20px 64px;
+      padding: 28px 20px 64px;
     }
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-bottom: 20px;
+      padding-bottom: 18px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 28px;
+      margin-bottom: 26px;
       gap: 16px;
       flex-wrap: wrap;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .brand { display: flex; align-items: center; gap: 12px; }
     .brand-mark {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      background: var(--ink);
-      color: #FFFFFF;
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 16px;
-      letter-spacing: -0.02em;
+      width: 34px; height: 34px; border-radius: 8px;
+      background: var(--ink); color: #FFFFFF;
+      display: grid; place-items: center;
+      font-weight: 700; font-size: 16px;
     }
-    .brand-title {
-      font-size: 18px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-    .brand-sub {
-      font-size: 12px;
-      color: var(--ink-muted);
-    }
+    .brand-title { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 12px; color: var(--ink-muted); }
     .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 13px;
-      font-weight: 500;
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 500;
     }
-    .led {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--green);
-    }
+    .led { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
     .led.offline { background: #B84A39; }
     .grid {
       display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 20px;
+      grid-template-columns: 300px 1fr;
+      gap: 22px;
       align-items: start;
     }
-    @media (max-width: 780px) {
+    @media (max-width: 820px) {
       .grid { grid-template-columns: 1fr; }
+    }
+    /* Tactile iPhone Hardware Frame */
+    .iphone-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .iphone-frame {
+      width: 268px;
+      background: #1B1A18;
+      border-radius: 42px;
+      padding: 12px;
+      border: 2px solid #35332E;
+      position: relative;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+    .iphone-frame.dragover {
+      transform: scale(1.02);
+      border-color: var(--accent);
+    }
+    .iphone-screen {
+      background: var(--surface);
+      border-radius: 32px;
+      min-height: 410px;
+      padding: 14px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .iphone-screen.dragover {
+      background: #FBF6F4;
+      border-color: var(--accent);
+    }
+    .dynamic-island {
+      width: 82px;
+      height: 22px;
+      background: #141413;
+      border-radius: 999px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+    }
+    .island-led {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+    .phone-device-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 26px;
+    }
+    .attach-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      border: 1px solid rgba(217, 78, 40, 0.25);
+      display: grid;
+      place-items: center;
+      margin-bottom: 16px;
+      color: var(--accent);
+    }
+    .phone-drop-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 6px;
+    }
+    .phone-drop-hint {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      max-width: 190px;
+    }
+    .home-indicator {
+      width: 96px;
+      height: 4px;
+      background: #D5D2C9;
+      border-radius: 999px;
+      margin-top: auto;
+      padding-top: 0;
+    }
+    .progress-wrap {
+      display: none;
+      width: 100%;
+      margin-top: 18px;
+    }
+    .progress-bar {
+      height: 5px;
+      background: var(--surface-alt);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.1s linear;
+    }
+    .progress-text {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 6px;
+      word-break: break-all;
+    }
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
     .card {
       background: var(--surface);
@@ -118,58 +211,9 @@ String buildWebCompanionHtml({
       justify-content: space-between;
       align-items: center;
     }
-    .dropzone {
-      border: 1.5px dashed #CBC7BC;
-      border-radius: 12px;
-      background: var(--bg);
-      padding: 28px 20px;
-      text-align: center;
-      cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
-      margin-bottom: 18px;
-    }
-    .dropzone:hover, .dropzone.dragover {
-      border-color: var(--accent);
-      background: #FBF6F4;
-    }
-    .dropzone-title {
-      font-size: 15px;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-    .dropzone-hint {
-      font-size: 13px;
-      color: var(--ink-muted);
-    }
-    .progress-wrap {
-      display: none;
-      margin-top: 12px;
-    }
-    .progress-bar {
-      height: 5px;
-      background: var(--surface-alt);
-      border-radius: 99px;
-      overflow: hidden;
-    }
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      transition: width 0.1s linear;
-    }
-    .progress-text {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--ink-muted);
-      margin-top: 6px;
-    }
-    .list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
+    .list { display: flex; flex-direction: column; gap: 8px; }
     .empty {
-      padding: 28px 12px;
+      padding: 26px 12px;
       text-align: center;
       color: var(--ink-muted);
       font-size: 13px;
@@ -187,12 +231,7 @@ String buildWebCompanionHtml({
       border-radius: 10px;
       background: var(--surface);
     }
-    .file-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
+    .file-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .ext-badge {
       font-family: var(--mono);
       font-size: 10px;
@@ -205,9 +244,7 @@ String buildWebCompanionHtml({
       text-align: center;
       flex-shrink: 0;
     }
-    .file-meta {
-      min-width: 0;
-    }
+    .file-meta { min-width: 0; }
     .file-name {
       font-size: 14px;
       font-weight: 500;
@@ -250,7 +287,7 @@ String buildWebCompanionHtml({
     }
     textarea {
       width: 100%;
-      min-height: 86px;
+      min-height: 78px;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
@@ -261,81 +298,44 @@ String buildWebCompanionHtml({
       resize: vertical;
       outline: none;
     }
-    textarea:focus {
-      border-color: var(--accent);
-      background: var(--surface);
-    }
-    .clip-actions {
-      display: flex;
-      justify-content: flex-end;
-      margin-top: 10px;
-      margin-bottom: 16px;
-    }
+    textarea:focus { border-color: var(--accent); background: var(--surface); }
+    .clip-actions { display: flex; justify-content: flex-end; margin: 10px 0 14px; }
     .clip-item {
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px;
       background: var(--bg);
     }
-    .clip-text {
-      font-size: 13px;
-      white-space: pre-wrap;
-      word-break: break-word;
-      margin-bottom: 8px;
-    }
+    .clip-text { font-size: 13px; white-space: pre-wrap; word-break: break-word; margin-bottom: 8px; }
     .clip-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      color: var(--ink-muted);
-      font-family: var(--mono);
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: var(--ink-muted); font-family: var(--mono);
     }
     .pin-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(245, 244, 240, 0.96);
+      position: fixed; inset: 0; background: rgba(245, 244, 240, 0.96);
       display: ${pinRequired ? 'grid' : 'none'};
-      place-items: center;
-      z-index: 50;
-      padding: 20px;
+      place-items: center; z-index: 50; padding: 20px;
     }
     .pin-box {
-      width: 100%;
-      max-width: 360px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 28px;
-      text-align: center;
+      width: 100%; max-width: 360px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 28px; text-align: center;
     }
     .pin-input {
-      width: 100%;
-      font-family: var(--mono);
-      font-size: 24px;
-      letter-spacing: 0.35em;
-      text-align: center;
-      padding: 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--bg);
-      margin: 16px 0 12px;
-      outline: none;
+      width: 100%; font-family: var(--mono); font-size: 24px;
+      letter-spacing: 0.35em; text-align: center; padding: 12px;
+      border: 1px solid var(--border); border-radius: 10px;
+      background: var(--bg); margin: 16px 0 12px; outline: none;
     }
     .pin-input:focus { border-color: var(--accent); background: #fff; }
-    .pin-error {
-      color: var(--accent);
-      font-size: 12px;
-      min-height: 18px;
-      margin-bottom: 8px;
-    }
+    .pin-error { color: var(--accent); font-size: 12px; min-height: 18px; margin-bottom: 8px; }
   </style>
 </head>
 <body>
   <div id="pinOverlay" class="pin-overlay">
     <div class="pin-box">
       <div class="brand-title" style="margin-bottom:6px;">Oturum PIN Kodu</div>
-      <div class="brand-sub">Devam etmek için cihaz ekranındaki 6 haneli kodu girin.</div>
+      <div class="brand-sub">Devam etmek için iPhone ekranındaki 6 haneli kodu girin.</div>
       <input id="pinInput" class="pin-input" maxlength="6" inputmode="numeric" placeholder="000000" />
       <div id="pinError" class="pin-error"></div>
       <button id="pinSubmit" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px;">Bağlan</button>
@@ -358,42 +358,59 @@ String buildWebCompanionHtml({
     </header>
 
     <div class="grid">
-      <section class="card">
-        <div class="section-label">
-          <span>Dosyalar</span>
-          <span id="fileCount" style="font-family:var(--mono);">0 öğe</span>
-        </div>
+      <!-- Left: Tactile iPhone Screen Dropzone -->
+      <div class="iphone-stage">
+        <div id="iphoneFrame" class="iphone-frame">
+          <div id="dropzone" class="iphone-screen">
+            <input id="fileInput" type="file" multiple hidden />
+            <div class="dynamic-island"><span class="island-led"></span></div>
+            <div class="phone-device-tag">$safeDevice</div>
 
-        <div id="dropzone" class="dropzone">
-          <input id="fileInput" type="file" multiple hidden />
-          <div class="dropzone-title">Bilgisayardan telefona göndermek için sürükle bırak</div>
-          <div class="dropzone-hint">veya dosya seçmek için tıkla — orijinal kalite, bulut kullanılmaz</div>
-          <div id="progressWrap" class="progress-wrap">
-            <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
-            <div id="progressText" class="progress-text">Yükleniyor...</div>
+            <div class="attach-circle">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+              </svg>
+            </div>
+            <div class="phone-drop-title">iPhone'a Gönder</div>
+            <div class="phone-drop-hint">Fotoğraf veya belgeyi bu iPhone ekranına sürükle bırak ya da tıkla</div>
+
+            <div id="progressWrap" class="progress-wrap">
+              <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+              <div id="progressText" class="progress-text">Gönderiliyor...</div>
+            </div>
+
+            <div style="flex:1;"></div>
+            <div class="home-indicator"></div>
           </div>
         </div>
+      </div>
 
-        <div id="fileList" class="list">
-          <div class="empty">Henüz paylaşılan dosya yok.</div>
-        </div>
-      </section>
+      <!-- Right: Files & Live Clipboard -->
+      <div class="right-col">
+        <section class="card">
+          <div class="section-label">
+            <span>Paylaşılan Dosyalar</span>
+            <span id="fileCount" style="font-family:var(--mono);">0 öğe</span>
+          </div>
+          <div id="fileList" class="list">
+            <div class="empty">Henüz paylaşılan dosya yok.</div>
+          </div>
+        </section>
 
-      <section class="card">
-        <div class="section-label">
-          <span>Anlık Pano</span>
-          <span style="font-family:var(--mono);">PC ↔ Telefon</span>
-        </div>
-
-        <textarea id="clipInput" placeholder="Link, not veya metin yapıştırın..."></textarea>
-        <div class="clip-actions">
-          <button id="clipSendBtn" class="btn btn-primary">Cihaza Gönder</button>
-        </div>
-
-        <div id="clipList" class="list">
-          <div class="empty">Pano henüz boş.</div>
-        </div>
-      </section>
+        <section class="card">
+          <div class="section-label">
+            <span>Anlık Pano</span>
+            <span style="font-family:var(--mono);">PC ↔ iPhone</span>
+          </div>
+          <textarea id="clipInput" placeholder="Link, not veya metin yapıştırın..."></textarea>
+          <div class="clip-actions">
+            <button id="clipSendBtn" class="btn btn-primary">iPhone'a Gönder</button>
+          </div>
+          <div id="clipList" class="list">
+            <div class="empty">Pano henüz boş.</div>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 
@@ -442,7 +459,7 @@ String buildWebCompanionHtml({
         return;
       }
       list.innerHTML = files.map((f) => {
-        const dir = f.direction === 'incoming' ? 'PC → Cihaz' : 'Cihaz → PC';
+        const dir = f.direction === 'incoming' ? 'PC → iPhone' : 'iPhone → PC';
         const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
         return '<div class="file-row">'
           + '<div class="file-left">'
@@ -463,7 +480,7 @@ String buildWebCompanionHtml({
         return;
       }
       list.innerHTML = items.map((c) => {
-        const src = c.source === 'browser' ? 'PC' : 'Cihaz';
+        const src = c.source === 'browser' ? 'PC' : 'iPhone';
         return '<div class="clip-item">'
           + '<div class="clip-text">' + escapeHtml(c.text) + '</div>'
           + '<div class="clip-footer">'
@@ -529,14 +546,23 @@ String buildWebCompanionHtml({
     }
 
     const dropzone = document.getElementById('dropzone');
+    const frame = document.getElementById('iphoneFrame');
     const fileInput = document.getElementById('fileInput');
     dropzone.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
-    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
-    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+      frame.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('dragover');
+      frame.classList.remove('dragover');
+    });
     dropzone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropzone.classList.remove('dragover');
+      frame.classList.remove('dragover');
       handleFiles(e.dataTransfer.files);
     });
 

@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../domain/models/transfer_item.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/portline_theme.dart';
+import '../../../core/widgets/laptop_drop_stage.dart';
 import '../../../core/widgets/surface_card.dart';
 import '../../home/view_models/portline_view_model.dart';
 
@@ -30,9 +31,9 @@ class TransferView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        // Live Bridge Status Card
+        // 1. Live Bridge Status & Address Card
         SurfaceCard(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -50,7 +51,7 @@ class TransferView extends StatelessWidget {
                   Text(
                     running ? strings.serverReady : strings.serverStopped,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                       color: c.ink,
                     ),
@@ -77,16 +78,11 @@ class TransferView extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Text(
-                strings.pcOpenHint,
-                style: TextStyle(fontSize: 12, color: c.inkSecondary),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+                  horizontal: 12,
+                  vertical: 10,
                 ),
                 decoration: BoxDecoration(
                   color: c.canvas,
@@ -100,7 +96,7 @@ class TransferView extends StatelessWidget {
                         running ? viewModel.serverUrl : '—',
                         style: TextStyle(
                           fontFamily: 'monospace',
-                          fontSize: 15,
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: running ? c.ink : c.inkTertiary,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -164,25 +160,34 @@ class TransferView extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
 
-        // Primary Actions Row
+        // 2. Interactive Laptop Hardware Stage — tap screen center to attach & send!
+        LaptopDropStage(
+          isRunning: running,
+          connectedClients: viewModel.connectedClients,
+          title: strings.laptopTapTitle,
+          subtitle: strings.laptopTapSub,
+          onTapScreen: () => _showAttachSheet(context),
+        ),
+
+        const SizedBox(height: 16),
+
+        // 3. Compact Action Bar (Paperclip Attach, Send Clipboard, Power)
         Row(
           children: [
             Expanded(
               flex: 5,
               child: _PrimaryActionButton(
-                icon: CupertinoIcons.arrow_up_doc,
+                icon: CupertinoIcons.paperclip,
                 label: strings.sendFiles,
                 filled: true,
-                onTap: () async {
-                  await viewModel.pickAndShareFiles();
-                },
+                onTap: () => _showAttachSheet(context),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              flex: 4,
+              flex: 5,
               child: _PrimaryActionButton(
                 icon: CupertinoIcons.doc_on_clipboard,
                 label: strings.sendClipboard,
@@ -217,7 +222,7 @@ class TransferView extends StatelessWidget {
 
         const SizedBox(height: 24),
 
-        // Shared Files Section
+        // 4. Shared Files Section
         SectionHeader(
           title: strings.sharedFiles.toUpperCase(),
           trailing: Text(
@@ -233,15 +238,15 @@ class TransferView extends StatelessWidget {
 
         if (viewModel.files.isEmpty)
           SurfaceCard(
-            padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
             child: Column(
               children: [
                 Icon(
                   CupertinoIcons.tray,
-                  size: 28,
+                  size: 26,
                   color: c.inkTertiary,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   strings.noFilesTitle,
                   style: TextStyle(
@@ -273,7 +278,7 @@ class TransferView extends StatelessWidget {
                 return _TransferRow(
                   item: item,
                   strings: strings,
-                  onShareOrSave: () => _shareOrSaveFile(context, item),
+                  onOpenActions: (btnCtx) => _showFileActionsSheet(btnCtx, item),
                   onDelete: () => viewModel.removeFile(item.id),
                 );
               },
@@ -283,7 +288,177 @@ class TransferView extends StatelessWidget {
     );
   }
 
-  Future<void> _shareOrSaveFile(BuildContext context, TransferItem item) async {
+  /// WhatsApp-style Attachment Bottom Sheet: Photos & Videos, Camera, Documents
+  void _showAttachSheet(BuildContext context) {
+    final c = context.colors;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: c.border),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: c.border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              Text(
+                strings.attachTitle,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: c.ink,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _AttachOptionTile(
+                icon: CupertinoIcons.photo_on_rectangle,
+                title: strings.attachPhotos,
+                subtitle: strings.attachPhotosSub,
+                accent: true,
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await viewModel.pickPhotosAndVideos();
+                },
+              ),
+              const SizedBox(height: 10),
+              _AttachOptionTile(
+                icon: CupertinoIcons.camera,
+                title: strings.attachCamera,
+                subtitle: strings.attachCameraSub,
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await viewModel.capturePhoto();
+                },
+              ),
+              const SizedBox(height: 10),
+              _AttachOptionTile(
+                icon: CupertinoIcons.doc_text,
+                title: strings.attachDocuments,
+                subtitle: strings.attachDocumentsSub,
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await viewModel.pickAndShareFiles();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Action sheet for a received/shared file: Direct Save to Photos + iOS Share Sheet
+  void _showFileActionsSheet(BuildContext triggerContext, TransferItem item) {
+    final c = triggerContext.colors;
+    final isMedia = item.mimeType.startsWith('image/') ||
+        item.mimeType.startsWith('video/');
+
+    showModalBottomSheet<void>(
+      context: triggerContext,
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: c.border),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: c.border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              Text(
+                item.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: c.ink,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                item.formattedSize,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  color: c.inkSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (isMedia) ...[
+                _AttachOptionTile(
+                  icon: CupertinoIcons.arrow_down_to_line,
+                  title: strings.saveToGallery,
+                  subtitle: strings.isTr
+                      ? 'Doğrudan iPhone Fotoğraflar uygulamasına kaydet'
+                      : 'Save directly to iPhone Photos library',
+                  accent: true,
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    final ok = await viewModel.saveMediaToGallery(item);
+                    if (!triggerContext.mounted) return;
+                    ScaffoldMessenger.of(triggerContext).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          ok
+                              ? strings.savedToGallery
+                              : strings.saveToGalleryFailed,
+                        ),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+              _AttachOptionTile(
+                icon: CupertinoIcons.share,
+                title: strings.shareOrSaveFiles,
+                subtitle: strings.isTr
+                    ? 'Dosyalara kaydet veya başka uygulamada aç'
+                    : 'Save to Files or open in another app',
+                accent: !isMedia,
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await _shareFileNative(triggerContext, item);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _shareFileNative(BuildContext context, TransferItem item) async {
     final file = File(item.path);
     if (!await file.exists()) {
       if (!context.mounted) return;
@@ -297,12 +472,12 @@ class TransferView extends StatelessWidget {
     }
 
     final box = context.findRenderObject() as RenderBox?;
-    final origin = box != null
+    final origin = box != null && box.hasSize
         ? box.localToGlobal(Offset.zero) & box.size
         : const Rect.fromLTWH(0, 0, 100, 100);
 
     await Share.shareXFiles(
-      [XFile(item.path, mimeType: item.mimeType, name: item.name)],
+      [XFile(item.path)],
       sharePositionOrigin: origin,
     );
   }
@@ -400,6 +575,85 @@ class TransferView extends StatelessWidget {
   }
 }
 
+class _AttachOptionTile extends StatelessWidget {
+  const _AttachOptionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.accent = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Material(
+      color: c.canvas,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accent ? c.accentSoft : c.surfaceAlt,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: accent ? c.accent : c.ink,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12, color: c.inkSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                CupertinoIcons.chevron_right,
+                size: 15,
+                color: c.inkTertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MiniIconButton extends StatelessWidget {
   const _MiniIconButton({
     required this.icon,
@@ -456,7 +710,7 @@ class _PrimaryActionButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          height: 48,
+          height: 46,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: filled ? null : Border.all(color: c.border),
@@ -516,8 +770,8 @@ class _PowerToggleButton extends StatelessWidget {
           onTap: isBusy ? null : onTap,
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            width: 48,
-            height: 48,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: c.border),
@@ -549,13 +803,13 @@ class _TransferRow extends StatelessWidget {
   const _TransferRow({
     required this.item,
     required this.strings,
-    required this.onShareOrSave,
+    required this.onOpenActions,
     required this.onDelete,
   });
 
   final TransferItem item;
   final AppStrings strings;
-  final VoidCallback onShareOrSave;
+  final ValueChanged<BuildContext> onOpenActions;
   final VoidCallback onDelete;
 
   @override
@@ -563,85 +817,89 @@ class _TransferRow extends StatelessWidget {
     final c = context.colors;
     final isIncoming = item.direction == TransferDirection.incoming;
 
-    return InkWell(
-      onTap: onShareOrSave,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isIncoming ? c.accentSoft : c.surfaceAlt,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                item.extension.length > 4
-                    ? item.extension.substring(0, 4)
-                    : item.extension,
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: isIncoming ? c.accent : c.ink,
+    return Builder(
+      builder: (rowCtx) => InkWell(
+        onTap: () => onOpenActions(rowCtx),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isIncoming ? c.accentSoft : c.surfaceAlt,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  item.extension.length > 4
+                      ? item.extension.substring(0, 4)
+                      : item.extension,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: isIncoming ? c.accent : c.ink,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: c.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${item.formattedSize}  •  ${isIncoming ? strings.incoming : strings.outgoing}',
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11.5,
-                      color: c.inkSecondary,
-                    ),
-                  ),
-                  if (isIncoming) ...[
-                    const SizedBox(height: 2),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      strings.savedFolderHint,
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11,
-                        color: c.inkTertiary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: c.ink,
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${item.formattedSize}  •  ${isIncoming ? strings.incoming : strings.outgoing}',
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11.5,
+                        color: c.inkSecondary,
+                      ),
+                    ),
+                    if (isIncoming) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        strings.savedFolderHint,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: c.inkTertiary,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            IconButton(
-              icon: Icon(
-                CupertinoIcons.share,
-                size: 18,
-                color: isIncoming ? c.accent : c.inkSecondary,
+              IconButton(
+                icon: Icon(
+                  isIncoming
+                      ? CupertinoIcons.arrow_down_circle
+                      : CupertinoIcons.share,
+                  size: 19,
+                  color: isIncoming ? c.accent : c.inkSecondary,
+                ),
+                tooltip: strings.saveOrShare,
+                onPressed: () => onOpenActions(rowCtx),
+                visualDensity: VisualDensity.compact,
               ),
-              tooltip: strings.saveOrShare,
-              onPressed: onShareOrSave,
-              visualDensity: VisualDensity.compact,
-            ),
-            IconButton(
-              icon: Icon(CupertinoIcons.xmark, size: 16, color: c.inkTertiary),
-              onPressed: onDelete,
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
+              IconButton(
+                icon: Icon(CupertinoIcons.xmark, size: 16, color: c.inkTertiary),
+                onPressed: onDelete,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
         ),
       ),
     );

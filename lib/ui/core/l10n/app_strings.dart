@@ -23,10 +23,34 @@ class AppStrings {
       : 'Scan from a device on the same Wi-Fi or enter the address in a browser.';
   String get close => isTr ? 'Kapat' : 'Close';
 
-  String get sendFiles => isTr ? 'Dosya Gönder' : 'Send Files';
-  String get sendClipboard => isTr ? 'Panoyu Gönder' : 'Send Clipboard';
+  String get sendFiles => isTr ? 'Gönder' : 'Send';
+  String get sendClipboard => isTr ? 'Pano Gönder' : 'Send Clipboard';
   String get startBridge => isTr ? 'Başlat' : 'Start';
   String get stopBridge => isTr ? 'Durdur' : 'Stop';
+
+  String get laptopTapTitle =>
+      isTr ? 'Bilgisayara Gönder' : 'Send to Computer';
+  String get laptopTapSub => isTr
+      ? 'Fotoğraf veya belge seçmek için ekrana dokun'
+      : 'Tap screen to pick photos or documents';
+  String get attachTitle => isTr ? 'Ne göndermek istersin?' : 'What to send?';
+  String get attachPhotos => isTr ? 'Fotoğraf ve Video' : 'Photos & Videos';
+  String get attachPhotosSub =>
+      isTr ? 'iPhone galerisinden orijinal kalitede seç' : 'Pick from Photos in original quality';
+  String get attachCamera => isTr ? 'Kamera' : 'Camera';
+  String get attachCameraSub =>
+      isTr ? 'Anlık fotoğraf çek ve PC\'ye gönder' : 'Take a photo and send to PC';
+  String get attachDocuments => isTr ? 'Belge ve Dosya' : 'Documents & Files';
+  String get attachDocumentsSub =>
+      isTr ? 'PDF, Word, ZIP ve tüm dosyalar' : 'PDF, Word, ZIP and any file';
+
+  String get saveToGallery => isTr ? 'Galeriye Kaydet' : 'Save to Photos';
+  String get savedToGallery =>
+      isTr ? 'Fotoğraflar galerisine kaydedildi' : 'Saved to Photos library';
+  String get saveToGalleryFailed =>
+      isTr ? 'Galeri izni verilmedi veya kaydedilemedi' : 'Could not save to Photos';
+  String get shareOrSaveFiles =>
+      isTr ? 'Paylaş / Dosyalara Kaydet' : 'Share / Save to Files';
 
   String get sharedFiles => isTr ? 'Paylaşılan Dosyalar' : 'Shared Files';
   String get noFilesTitle =>

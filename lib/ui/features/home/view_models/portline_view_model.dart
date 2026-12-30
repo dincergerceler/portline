@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../data/services/local_server_service.dart';
 import '../../../../data/services/settings_service.dart';
@@ -21,6 +23,7 @@ class PortlineViewModel extends ChangeNotifier {
 
   final SettingsService _settingsService;
   final LocalServerService _serverService;
+  final ImagePicker _imagePicker = ImagePicker();
 
   AppSettings _settings = const AppSettings();
   bool _initialized = false;
@@ -69,21 +72,69 @@ class PortlineViewModel extends ChangeNotifier {
     }
   }
 
+  /// Opens the native Files / Documents picker.
   Future<int> pickAndShareFiles() async {
     final result = await FilePicker.platform.pickFiles(allowMultiple: true);
     if (result == null || result.files.isEmpty) return 0;
 
-    final selected = result.paths
-        .whereType<String>()
-        .map(File.new)
-        .toList();
-    if (selected.isEmpty) return 0;
+    final selected = result.paths.whereType<String>().map(File.new).toList();
+    return _shareSelectedFiles(selected);
+  }
 
+  /// Opens the native iOS/Android Photos & Videos gallery directly.
+  Future<int> pickPhotosAndVideos() async {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.media,
+        allowMultiple: true,
+      );
+      if (result == null || result.files.isEmpty) return 0;
+      final selected = result.paths.whereType<String>().map(File.new).toList();
+      return _shareSelectedFiles(selected);
+    }
+
+    final media = await _imagePicker.pickMultipleMedia();
+    if (media.isEmpty) return 0;
+    final selected = media.map((x) => File(x.path)).toList();
+    return _shareSelectedFiles(selected);
+  }
+
+  /// Captures a photo directly with the iPhone camera and shares it to PC.
+  Future<int> capturePhoto() async {
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      return pickPhotosAndVideos();
+    }
+    final photo = await _imagePicker.pickImage(source: ImageSource.camera);
+    if (photo == null) return 0;
+    return _shareSelectedFiles([File(photo.path)]);
+  }
+
+  Future<int> _shareSelectedFiles(List<File> selected) async {
+    if (selected.isEmpty) return 0;
     if (!_serverService.isRunning) {
       await _serverService.start(_settings);
     }
     await _serverService.addOutgoingFiles(selected);
     return selected.length;
+  }
+
+  /// Saves an image or video directly to the iPhone/Android Photos library.
+  Future<bool> saveMediaToGallery(TransferItem item) async {
+    try {
+      final hasAccess = await Gal.hasAccess(toAlbum: false);
+      if (!hasAccess) {
+        final granted = await Gal.requestAccess(toAlbum: false);
+        if (!granted) return false;
+      }
+      if (item.mimeType.startsWith('video/')) {
+        await Gal.putVideo(item.path);
+      } else {
+        await Gal.putImage(item.path);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> sendCurrentClipboard() async {
