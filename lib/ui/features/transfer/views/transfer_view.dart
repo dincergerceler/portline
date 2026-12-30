@@ -263,7 +263,7 @@ class TransferView extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: viewModel.files.length,
-              separatorBuilder: (_, _) =>
+              separatorBuilder: (_, __) =>
                   Divider(height: 1, thickness: 1, color: c.border),
               itemBuilder: (context, index) {
                 final item = viewModel.files[index];
