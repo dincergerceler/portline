@@ -25,17 +25,23 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Resolve dependencies cleanly
+        run: |
+          rm -f pubspec.lock
+          flutter pub get
 
-      - name: Build iOS App (No Codesign for Sideloadly / AltStore testing)
+      - name: Build iOS App (No Codesign)
         run: flutter build ios --release --no-codesign
 
-      - name: Package Portline.ipa
+      - name: Package and verify Portline.ipa
         run: |
+          set -euo pipefail
           mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/
-          zip -r Portline.ipa Payload
+          APP_PATH=$(find build/ios -maxdepth 3 -name "Runner.app" | head -n 1)
+          ditto "$APP_PATH" Payload/Runner.app
+          test -f Payload/Runner.app/Info.plist
+          zip -ry -9 Portline.ipa Payload
+          ls -lh Portline.ipa
 
       - name: Upload Portline.ipa Artifact
         uses: actions/upload-artifact@v4
