@@ -1,0 +1,380 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mime/mime.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../../domain/models/app_settings.dart';
+import '../../domain/models/clipboard_entry.dart';
+import '../../domain/models/transfer_item.dart';
+import 'web_companion_html.dart';
+
+typedef ServerStateCallback = void Function();
+
+class LocalServerService {
+  HttpServer? _server;
+  final Set<WebSocket> _sockets = {};
+  final List<TransferItem> _files = [];
+  final List<ClipboardEntry> _clipboard = [];
+
+  AppSettings _settings = const AppSettings();
+  String _localIp = '127.0.0.1';
+  int _activePort = 8420;
+  String? _lastError;
+  ServerStateCallback? onStateChanged;
+
+  bool get isRunning => _server != null;
+  String get localIp => _localIp;
+  int get activePort => _activePort;
+  String get serverUrl => 'http://$_localIp:$_activePort';
+  int get connectedClients => _sockets.length;
+  String? get lastError => _lastError;
+  List<TransferItem> get files => List.unmodifiable(_files);
+  List<ClipboardEntry> get clipboard => List.unmodifiable(_clipboard);
+
+  void updateSettings(AppSettings settings) {
+    _settings = settings;
+  }
+
+  Future<String> resolveLocalIp() async {
+    try {
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+        includeLoopback: false,
+      );
+      String? preferred;
+      String? fallback;
+      for (final iface in interfaces) {
+        final name = iface.name.toLowerCase();
+        final isVirtual = name.contains('virtual') ||
+            name.contains('vmware') ||
+            name.contains('vethernet') ||
+            name.contains('docker') ||
+            name.contains('wsl');
+        for (final addr in iface.addresses) {
+          final ip = addr.address;
+          if (ip.startsWith('169.254.')) continue;
+          if (!isVirtual &&
+              (ip.startsWith('192.168.') || ip.startsWith('10.'))) {
+            preferred ??= ip;
+          } else {
+            fallback ??= ip;
+          }
+        }
+      }
+      return preferred ?? fallback ?? '127.0.0.1';
+    } catch (_) {
+      return '127.0.0.1';
+    }
+  }
+
+  Future<bool> start(AppSettings settings) async {
+    _settings = settings;
+    _lastError = null;
+    await stop(notify: false);
+
+    _localIp = await resolveLocalIp();
+
+    try {
+      _server = await HttpServer.bind(
+        InternetAddress.anyIPv4,
+        settings.port,
+        shared: true,
+      );
+      _activePort = _server!.port;
+    } catch (_) {
+      try {
+        _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
+        _activePort = _server!.port;
+      } catch (e) {
+        _lastError = e.toString();
+        onStateChanged?.call();
+        return false;
+      }
+    }
+
+    _server!.listen(_handleRequest);
+    onStateChanged?.call();
+    return true;
+  }
+
+  Future<void> stop({bool notify = true}) async {
+    for (final socket in _sockets.toList()) {
+      try {
+        await socket.close();
+      } catch (_) {}
+    }
+    _sockets.clear();
+    if (_server != null) {
+      await _server!.close(force: true);
+      _server = null;
+    }
+    if (notify) {
+      onStateChanged?.call();
+    }
+  }
+
+  Future<void> addOutgoingFiles(List<File> files) async {
+    for (final file in files) {
+      if (!await file.exists()) continue;
+      final stat = await file.stat();
+      final name = p.basename(file.path);
+      final mime = lookupMimeType(file.path) ?? 'application/octet-stream';
+      final item = TransferItem(
+        id: '${DateTime.now().microsecondsSinceEpoch}_${_files.length}',
+        name: name,
+        path: file.path,
+        sizeBytes: stat.size,
+        mimeType: mime,
+        direction: TransferDirection.outgoing,
+        createdAt: DateTime.now(),
+      );
+      _files.insert(0, item);
+    }
+    _broadcastState();
+    onStateChanged?.call();
+  }
+
+  void addClipboard(String text, ClipboardSource source) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    _clipboard.insert(
+      0,
+      ClipboardEntry(
+        id: '${DateTime.now().microsecondsSinceEpoch}',
+        text: trimmed,
+        source: source,
+        createdAt: DateTime.now(),
+      ),
+    );
+    _broadcastState();
+    onStateChanged?.call();
+  }
+
+  void removeFile(String id) {
+    _files.removeWhere((item) => item.id == id);
+    _broadcastState();
+    onStateChanged?.call();
+  }
+
+  void clearHistory() {
+    _files.clear();
+    _clipboard.clear();
+    _broadcastState();
+    onStateChanged?.call();
+  }
+
+  void clearClipboard() {
+    _clipboard.clear();
+    _broadcastState();
+    onStateChanged?.call();
+  }
+
+  bool _isAuthorized(HttpRequest req) {
+    if (!_settings.pinEnabled) return true;
+    final headerPin = req.headers.value('X-Portline-Pin');
+    final queryPin = req.uri.queryParameters['pin'];
+    return headerPin == _settings.pinCode || queryPin == _settings.pinCode;
+  }
+
+  Future<void> _handleRequest(HttpRequest req) async {
+    final path = req.uri.path;
+
+    try {
+      if (path == '/' && req.method == 'GET') {
+        req.response.headers.contentType = ContentType.html;
+        req.response.write(
+          buildWebCompanionHtml(
+            deviceName: _settings.deviceName,
+            pinRequired: _settings.pinEnabled,
+          ),
+        );
+        await req.response.close();
+        return;
+      }
+
+      if (path == '/api/info' && req.method == 'GET') {
+        await _sendJson(req, {
+          'deviceName': _settings.deviceName,
+          'pinRequired': _settings.pinEnabled,
+          'version': '1.0.0',
+        });
+        return;
+      }
+
+      if (path == '/api/auth' && req.method == 'POST') {
+        final body = await utf8.decoder.bind(req).join();
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final pin = (data['pin'] ?? '').toString().trim();
+        if (!_settings.pinEnabled || pin == _settings.pinCode) {
+          await _sendJson(req, {'ok': true});
+        } else {
+          req.response.statusCode = HttpStatus.unauthorized;
+          await _sendJson(req, {'ok': false});
+        }
+        return;
+      }
+
+      if (path == '/ws') {
+        if (!_isAuthorized(req)) {
+          req.response.statusCode = HttpStatus.unauthorized;
+          await req.response.close();
+          return;
+        }
+        final socket = await WebSocketTransformer.upgrade(req);
+        _sockets.add(socket);
+        onStateChanged?.call();
+        socket.add(_encodedState());
+        socket.listen(
+          (_) {},
+          onDone: () {
+            _sockets.remove(socket);
+            onStateChanged?.call();
+          },
+          onError: (_) {
+            _sockets.remove(socket);
+            onStateChanged?.call();
+          },
+        );
+        return;
+      }
+
+      if (!_isAuthorized(req)) {
+        req.response.statusCode = HttpStatus.unauthorized;
+        await _sendJson(req, {'error': 'PIN required'});
+        return;
+      }
+
+      if (path == '/api/files' && req.method == 'GET') {
+        await _sendJson(req, _files.map((e) => e.toJson()).toList());
+        return;
+      }
+
+      if (path.startsWith('/api/files/') && req.method == 'GET') {
+        final id = Uri.decodeComponent(path.substring('/api/files/'.length));
+        final match = _files.where((f) => f.id == id).firstOrNull;
+        if (match == null) {
+          req.response.statusCode = HttpStatus.notFound;
+          await req.response.close();
+          return;
+        }
+        final file = File(match.path);
+        if (!await file.exists()) {
+          req.response.statusCode = HttpStatus.notFound;
+          await req.response.close();
+          return;
+        }
+        req.response.headers.set(
+          HttpHeaders.contentTypeHeader,
+          match.mimeType,
+        );
+        req.response.headers.set(
+          'Content-Disposition',
+          'attachment; filename*=UTF-8\'\'${Uri.encodeComponent(match.name)}',
+        );
+        req.response.headers.contentLength = await file.length();
+        await file.openRead().pipe(req.response);
+        return;
+      }
+
+      if (path == '/api/upload' && req.method == 'POST') {
+        final encodedName = req.headers.value('X-File-Name') ?? 'dosya';
+        final rawName = Uri.decodeComponent(encodedName);
+        final safeName = p.basename(rawName).replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
+
+        final dir = await _receivedDirectory();
+        var targetPath = p.join(dir.path, safeName);
+        if (await File(targetPath).exists()) {
+          final ts = DateTime.now().millisecondsSinceEpoch;
+          final stem = p.basenameWithoutExtension(safeName);
+          final ext = p.extension(safeName);
+          targetPath = p.join(dir.path, '${stem}_$ts$ext');
+        }
+
+        final outFile = File(targetPath);
+        final sink = outFile.openWrite();
+        var totalBytes = 0;
+        await for (final chunk in req) {
+          totalBytes += chunk.length;
+          sink.add(chunk);
+        }
+        await sink.flush();
+        await sink.close();
+
+        final item = TransferItem(
+          id: '${DateTime.now().microsecondsSinceEpoch}_in',
+          name: p.basename(targetPath),
+          path: targetPath,
+          sizeBytes: totalBytes,
+          mimeType: lookupMimeType(targetPath) ?? 'application/octet-stream',
+          direction: TransferDirection.incoming,
+          createdAt: DateTime.now(),
+        );
+        _files.insert(0, item);
+        _broadcastState();
+        onStateChanged?.call();
+
+        await _sendJson(req, {'ok': true, 'file': item.toJson()});
+        return;
+      }
+
+      if (path == '/api/clipboard' && req.method == 'GET') {
+        await _sendJson(req, _clipboard.map((e) => e.toJson()).toList());
+        return;
+      }
+
+      if (path == '/api/clipboard' && req.method == 'POST') {
+        final body = await utf8.decoder.bind(req).join();
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final text = (data['text'] ?? '').toString();
+        addClipboard(text, ClipboardSource.browser);
+        await _sendJson(req, {'ok': true});
+        return;
+      }
+
+      req.response.statusCode = HttpStatus.notFound;
+      await req.response.close();
+    } catch (_) {
+      try {
+        req.response.statusCode = HttpStatus.internalServerError;
+        await req.response.close();
+      } catch (_) {}
+    }
+  }
+
+  Future<Directory> _receivedDirectory() async {
+    final base = await getApplicationDocumentsDirectory();
+    final dir = Directory(p.join(base.path, 'Portline_Gelenler'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  String _encodedState() {
+    return jsonEncode({
+      'files': _files.map((e) => e.toJson()).toList(),
+      'clipboard': _clipboard.map((e) => e.toJson()).toList(),
+    });
+  }
+
+  void _broadcastState() {
+    if (_sockets.isEmpty) return;
+    final payload = _encodedState();
+    for (final socket in _sockets.toList()) {
+      try {
+        socket.add(payload);
+      } catch (_) {
+        _sockets.remove(socket);
+      }
+    }
+  }
+
+  Future<void> _sendJson(HttpRequest req, Object data) async {
+    req.response.headers.contentType = ContentType.json;
+    req.response.write(jsonEncode(data));
+    await req.response.close();
+  }
+}

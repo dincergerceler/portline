@@ -1,0 +1,104 @@
+class AppStrings {
+  const AppStrings(this.lang);
+
+  final String lang;
+  bool get isTr => lang == 'tr';
+
+  String get appTitle => 'Portline';
+  String get navTransfer => isTr ? 'Aktarım' : 'Transfer';
+  String get navClipboard => isTr ? 'Pano' : 'Clipboard';
+  String get navSettings => isTr ? 'Ayarlar' : 'Settings';
+
+  String get serverReady => isTr ? 'Köprü Aktif' : 'Bridge Active';
+  String get serverStopped => isTr ? 'Köprü Kapalı' : 'Bridge Stopped';
+  String get pcOpenHint => isTr
+      ? 'Bilgisayar tarayıcısında bu adresi açın'
+      : 'Open this address in your PC browser';
+  String get connectedDevices => isTr ? 'Bağlı tarayıcı' : 'Connected browser';
+  String get copyAddress => isTr ? 'Adresi Kopyala' : 'Copy Address';
+  String get copied => isTr ? 'Kopyalandı' : 'Copied';
+  String get showQr => isTr ? 'QR Kod' : 'QR Code';
+  String get qrSubtitle => isTr
+      ? 'Aynı Wi-Fi ağındaki cihazdan okutun veya adresi tarayıcıya yazın.'
+      : 'Scan from a device on the same Wi-Fi or enter the address in a browser.';
+  String get close => isTr ? 'Kapat' : 'Close';
+
+  String get sendFiles => isTr ? 'Dosya Gönder' : 'Send Files';
+  String get sendClipboard => isTr ? 'Panoyu Gönder' : 'Send Clipboard';
+  String get startBridge => isTr ? 'Başlat' : 'Start';
+  String get stopBridge => isTr ? 'Durdur' : 'Stop';
+
+  String get sharedFiles => isTr ? 'Paylaşılan Dosyalar' : 'Shared Files';
+  String get noFilesTitle =>
+      isTr ? 'Henüz aktarım yok' : 'No transfers yet';
+  String get noFilesSub => isTr
+      ? 'Buradan dosya seçin veya PC tarayıcısına sürükleyip bırakın.'
+      : 'Pick files here or drag and drop in your PC browser.';
+  String get outgoing => isTr ? 'Cihaz → PC' : 'Device → PC';
+  String get incoming => isTr ? 'PC → Cihaz' : 'PC → Device';
+  String get pathCopied =>
+      isTr ? 'Dosya yolu kopyalandı' : 'File path copied';
+
+  String get clipboardHeader => isTr ? 'Canlı Pano' : 'Live Clipboard';
+  String get clipboardHint => isTr
+      ? 'PC\'ye göndermek için metin veya bağlantı yazın...'
+      : 'Type or paste text or a link to send to PC...';
+  String get pasteFromClipboard => isTr ? 'Yapıştır' : 'Paste';
+  String get send => isTr ? 'Gönder' : 'Send';
+  String get clipboardEmpty => isTr
+      ? 'Pano geçmişi boş. Telefon veya PC\'den metin gönderdiğinizde anında burada görünür.'
+      : 'Clipboard is empty. Text sent from phone or PC appears here instantly.';
+  String get clear => isTr ? 'Temizle' : 'Clear';
+  String get sourceDevice => isTr ? 'Bu Cihaz' : 'This Device';
+  String get sourceBrowser => isTr ? 'PC Tarayıcı' : 'PC Browser';
+
+  // Settings
+  String get sectionDevice => isTr ? 'CİHAZ VE AĞ' : 'DEVICE & NETWORK';
+  String get deviceName => isTr ? 'Cihaz Adı' : 'Device Name';
+  String get portNumber => isTr ? 'Yerel Port' : 'Local Port';
+  String get localIpLabel => isTr ? 'Yerel IP Adresi' : 'Local IP Address';
+
+  String get sectionSecurity => isTr ? 'GÜVENLİK' : 'SECURITY';
+  String get pinProtection => isTr ? 'Oturum PIN Koruması' : 'Session PIN Lock';
+  String get pinProtectionSub => isTr
+      ? 'PC tarayıcısı bağlanırken 6 haneli kod ister'
+      : 'Require 6-digit code in PC browser';
+  String get activePin => isTr ? 'Aktif PIN Kodu' : 'Active PIN';
+  String get regeneratePin => isTr ? 'Yenile' : 'Regenerate';
+  String get localOnlyLabel => isTr ? 'Bulut Kullanımı' : 'Cloud Usage';
+  String get localOnlyValue => isTr ? 'Kapalı (Sadece Wi-Fi)' : 'Off (Local Wi-Fi Only)';
+
+  String get sectionMedia => isTr ? 'MEDYA VE FORMAT' : 'MEDIA & FORMAT';
+  String get heicConvert =>
+      isTr ? 'HEIC → JPG Dönüştür' : 'Convert HEIC → JPG';
+  String get heicConvertSub => isTr
+      ? 'Windows uyumluluğu için fotoğrafları JPG olarak hazırlar'
+      : 'Prepares photos as JPG for seamless Windows viewing';
+  String get preserveExif =>
+      isTr ? 'Orijinal Kalite & EXIF' : 'Original Quality & EXIF';
+  String get preserveExifSub => isTr
+      ? 'Sıkıştırma yapmadan çekim tarihi ve konumu korur'
+      : 'Keeps full resolution and photo metadata intact';
+  String get autoSave =>
+      isTr ? 'Gelenleri Otomatik Kaydet' : 'Auto-Save Incoming';
+  String get autoSaveSub => isTr
+      ? 'PC\'den gelen dosyaları Portline klasörüne kaydeder'
+      : 'Saves incoming PC files to the Portline folder';
+
+  String get sectionApp => isTr ? 'GÖRÜNÜM VE DAVRANIŞ' : 'APPEARANCE & BEHAVIOR';
+  String get theme => isTr ? 'Tema' : 'Theme';
+  String get themeLight => isTr ? 'Kağıt (Açık)' : 'Paper (Light)';
+  String get themeDark => isTr ? 'Grafit (Koyu)' : 'Graphite (Dark)';
+  String get themeSystem => isTr ? 'Sistem' : 'System';
+  String get language => isTr ? 'Dil' : 'Language';
+  String get keepAwake =>
+      isTr ? 'Aktarım Sırasında Ekranı Açık Tut' : 'Keep Screen Awake';
+
+  String get sectionMaintenance => isTr ? 'BAKIM VE BİLGİ' : 'MAINTENANCE & INFO';
+  String get clearHistory => isTr ? 'Aktarım Geçmişini Temizle' : 'Clear Transfer History';
+  String get historyCleared => isTr ? 'Geçmiş temizlendi' : 'History cleared';
+  String get version => isTr ? 'Sürüm' : 'Version';
+  String get save => isTr ? 'Kaydet' : 'Save';
+  String get cancel => isTr ? 'Vazgeç' : 'Cancel';
+  String get edit => isTr ? 'Düzenle' : 'Edit';
+}
