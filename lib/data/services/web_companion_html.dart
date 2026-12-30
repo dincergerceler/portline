@@ -1,6 +1,7 @@
 /// Embedded Swiss-utility HTML/CSS/JS companion interface served directly to
-/// Windows / Mac / Linux browsers over local Wi-Fi — featuring a tactile iPhone
-/// hardware dropzone so PC users drop files straight onto the iPhone screen.
+/// Windows / Mac / Linux browsers over local Wi-Fi — featuring a realistic
+/// Titanium iPhone Pro hardware frame with physical side buttons, real iOS
+/// status bar, glossy Dynamic Island lens, and interactive drag-and-drop screen.
 String buildWebCompanionHtml({
   required String deviceName,
   required bool pinRequired,
@@ -36,7 +37,7 @@ String buildWebCompanionHtml({
       -webkit-font-smoothing: antialiased;
     }
     .shell {
-      max-width: 1000px;
+      max-width: 1020px;
       margin: 0 auto;
       padding: 28px 20px 64px;
     }
@@ -46,7 +47,7 @@ String buildWebCompanionHtml({
       align-items: center;
       padding-bottom: 18px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 26px;
+      margin-bottom: 28px;
       gap: 16px;
       flex-wrap: wrap;
     }
@@ -68,107 +69,197 @@ String buildWebCompanionHtml({
     .led.offline { background: #B84A39; }
     .grid {
       display: grid;
-      grid-template-columns: 300px 1fr;
-      gap: 22px;
+      grid-template-columns: 310px 1fr;
+      gap: 28px;
       align-items: start;
     }
-    @media (max-width: 820px) {
+    @media (max-width: 840px) {
       .grid { grid-template-columns: 1fr; }
     }
-    /* Tactile iPhone Hardware Frame */
+
+    /* Photorealistic Brushed Titanium iPhone Pro Hardware */
     .iphone-stage {
       display: flex;
       flex-direction: column;
       align-items: center;
+      padding-top: 4px;
     }
-    .iphone-frame {
-      width: 268px;
-      background: #1B1A18;
-      border-radius: 42px;
-      padding: 12px;
-      border: 2px solid #35332E;
+    .iphone-hardware {
       position: relative;
-      transition: transform 0.16s ease, border-color 0.16s ease;
+      width: 282px;
+      border-radius: 50px;
+      padding: 4px;
+      background: linear-gradient(145deg, #A39E93 0%, #59564F 22%, #8A857B 50%, #44423D 78%, #9B968B 100%);
+      box-shadow:
+        0 30px 60px rgba(23, 22, 20, 0.22),
+        0 10px 22px rgba(23, 22, 20, 0.12),
+        inset 0 1px 1px rgba(255, 255, 255, 0.5);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
-    .iphone-frame.dragover {
-      transform: scale(1.02);
-      border-color: var(--accent);
+    .iphone-hardware.dragover {
+      transform: translateY(-3px) scale(1.015);
+      box-shadow:
+        0 34px 66px rgba(217, 78, 40, 0.24),
+        0 10px 22px rgba(23, 22, 20, 0.14);
     }
+    /* Physical Titanium Side Buttons */
+    .hw-btn {
+      position: absolute;
+      width: 3.5px;
+      background: linear-gradient(180deg, #9F9A8F, #524F49, #8C877D);
+      border-radius: 2px;
+      box-shadow: inset 0 0 1px rgba(255,255,255,0.4);
+    }
+    .btn-action { left: -3.5px; top: 96px; height: 22px; }
+    .btn-vol-up { left: -3.5px; top: 136px; height: 44px; }
+    .btn-vol-down { left: -3.5px; top: 192px; height: 44px; }
+    .btn-power { right: -3.5px; top: 150px; height: 64px; }
+
+    /* Inner Obsidian Glass Bezel */
+    .iphone-bezel {
+      background: #0A0A0B;
+      border-radius: 46px;
+      padding: 10px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    /* Live Interactive OLED Screen */
     .iphone-screen {
-      background: var(--surface);
-      border-radius: 32px;
-      min-height: 410px;
-      padding: 14px 18px 20px;
+      position: relative;
+      background: linear-gradient(165deg, #F8F7F3 0%, #EFECE4 55%, #E7E3D9 100%);
+      border-radius: 37px;
+      min-height: 516px;
+      padding: 12px 16px 10px;
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
       cursor: pointer;
-      position: relative;
       overflow: hidden;
-      border: 1px solid var(--border);
+      transition: background 0.15s ease;
+    }
+    .iphone-screen::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0) 42%);
+      pointer-events: none;
     }
     .iphone-screen.dragover {
-      background: #FBF6F4;
-      border-color: var(--accent);
+      background: linear-gradient(165deg, #FDF6F3 0%, #F9E9E2 100%);
+    }
+
+    /* Authentic iOS Status Bar + Dynamic Island */
+    .ios-statusbar {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      margin-bottom: 18px;
+      position: relative;
+      z-index: 2;
+    }
+    .ios-time {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      text-align: left;
+      padding-left: 8px;
+      color: var(--ink);
     }
     .dynamic-island {
-      width: 82px;
-      height: 22px;
-      background: #141413;
+      width: 84px;
+      height: 24px;
+      background: #080809;
       border-radius: 999px;
-      margin-bottom: 24px;
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      padding-right: 8px;
+      gap: 6px;
+      padding: 0 7px;
+      box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.1);
+    }
+    .camera-lens {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #374B6E 0%, #161C26 55%, #07080A 100%);
+      border: 1px solid #1E2128;
     }
     .island-led {
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
       border-radius: 50%;
       background: var(--green);
     }
-    .phone-device-tag {
+    .ios-icons {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      padding-right: 6px;
+      color: var(--ink);
+    }
+
+    /* Interactive Drop Card Inside iPhone Screen */
+    .phone-header-chip {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--ink-muted);
-      margin-bottom: 26px;
+      background: rgba(255,255,255,0.72);
+      border: 1px solid rgba(23,22,20,0.08);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 24px;
+      position: relative;
+      z-index: 2;
+    }
+    .phone-drop-card {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1.5px dashed #C7C2B6;
+      border-radius: 22px;
+      padding: 28px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      z-index: 2;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .iphone-screen:hover .phone-drop-card,
+    .iphone-screen.dragover .phone-drop-card {
+      border-color: var(--accent);
+      background: #FFFFFF;
     }
     .attach-circle {
-      width: 64px;
-      height: 64px;
+      width: 60px;
+      height: 60px;
       border-radius: 50%;
       background: var(--accent-soft);
       border: 1px solid rgba(217, 78, 40, 0.25);
       display: grid;
       place-items: center;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       color: var(--accent);
     }
     .phone-drop-title {
       font-size: 15px;
       font-weight: 600;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.02em;
       margin-bottom: 6px;
+      color: var(--ink);
     }
     .phone-drop-hint {
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--ink-muted);
-      max-width: 190px;
-    }
-    .home-indicator {
-      width: 96px;
-      height: 4px;
-      background: #D5D2C9;
-      border-radius: 999px;
-      margin-top: auto;
-      padding-top: 0;
+      line-height: 1.4;
     }
     .progress-wrap {
       display: none;
       width: 100%;
-      margin-top: 18px;
+      margin-top: 16px;
     }
     .progress-bar {
       height: 5px;
@@ -189,6 +280,16 @@ String buildWebCompanionHtml({
       margin-top: 6px;
       word-break: break-all;
     }
+    .home-indicator {
+      width: 98px;
+      height: 4px;
+      background: rgba(23, 22, 20, 0.28);
+      border-radius: 999px;
+      margin-top: auto;
+      position: relative;
+      z-index: 2;
+    }
+
     .right-col {
       display: flex;
       flex-direction: column;
@@ -358,29 +459,64 @@ String buildWebCompanionHtml({
     </header>
 
     <div class="grid">
-      <!-- Left: Tactile iPhone Screen Dropzone -->
+      <!-- Left: Realistic Brushed Titanium iPhone Pro Hardware -->
       <div class="iphone-stage">
-        <div id="iphoneFrame" class="iphone-frame">
-          <div id="dropzone" class="iphone-screen">
-            <input id="fileInput" type="file" multiple hidden />
-            <div class="dynamic-island"><span class="island-led"></span></div>
-            <div class="phone-device-tag">$safeDevice</div>
+        <div id="iphoneFrame" class="iphone-hardware">
+          <div class="hw-btn btn-action"></div>
+          <div class="hw-btn btn-vol-up"></div>
+          <div class="hw-btn btn-vol-down"></div>
+          <div class="hw-btn btn-power"></div>
 
-            <div class="attach-circle">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-              </svg>
+          <div class="iphone-bezel">
+            <div id="dropzone" class="iphone-screen">
+              <input id="fileInput" type="file" multiple hidden />
+
+              <div class="ios-statusbar">
+                <div id="iosClock" class="ios-time">09:41</div>
+                <div class="dynamic-island">
+                  <span class="island-led"></span>
+                  <span class="camera-lens"></span>
+                </div>
+                <div class="ios-icons">
+                  <svg width="13" height="10" viewBox="0 0 16 12" fill="currentColor">
+                    <rect x="0" y="8" width="3" height="4" rx="1"/>
+                    <rect x="4.3" y="5.5" width="3" height="6.5" rx="1"/>
+                    <rect x="8.6" y="3" width="3" height="9" rx="1"/>
+                    <rect x="13" y="0" width="3" height="12" rx="1"/>
+                  </svg>
+                  <svg width="13" height="10" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                    <path d="M1.5 4C5.2 0.8 10.8 0.8 14.5 4"/>
+                    <path d="M4 6.8C6.3 4.8 9.7 4.8 12 6.8"/>
+                    <circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+                  </svg>
+                  <svg width="20" height="10" viewBox="0 0 24 12" fill="none">
+                    <rect x="1" y="1.5" width="19" height="9" rx="2.5" stroke="currentColor" stroke-width="1.3"/>
+                    <rect x="3" y="3.5" width="14" height="5" rx="1" fill="currentColor"/>
+                    <path d="M21.5 4.2V7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="phone-header-chip">$safeDevice</div>
+
+              <div class="phone-drop-card">
+                <div class="attach-circle">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                  </svg>
+                </div>
+                <div class="phone-drop-title">iPhone'a Gönder</div>
+                <div class="phone-drop-hint">Fotoğraf veya belgeyi ekrana sürükleyip bırakın ya da dokunun</div>
+
+                <div id="progressWrap" class="progress-wrap">
+                  <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+                  <div id="progressText" class="progress-text">Gönderiliyor...</div>
+                </div>
+              </div>
+
+              <div style="flex:1; min-height:24px;"></div>
+              <div class="home-indicator"></div>
             </div>
-            <div class="phone-drop-title">iPhone'a Gönder</div>
-            <div class="phone-drop-hint">Fotoğraf veya belgeyi bu iPhone ekranına sürükle bırak ya da tıkla</div>
-
-            <div id="progressWrap" class="progress-wrap">
-              <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
-              <div id="progressText" class="progress-text">Gönderiliyor...</div>
-            </div>
-
-            <div style="flex:1;"></div>
-            <div class="home-indicator"></div>
           </div>
         </div>
       </div>
@@ -415,6 +551,16 @@ String buildWebCompanionHtml({
   </div>
 
   <script>
+    function updateClock() {
+      const d = new Date();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const el = document.getElementById('iosClock');
+      if (el) el.textContent = hh + ':' + mm;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
     let sessionPin = '';
     const pinRequired = ${pinRequired ? 'true' : 'false'};
 
