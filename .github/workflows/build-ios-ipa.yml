@@ -1,14 +1,20 @@
-name: Build iOS IPA (Unsigned for Sideloadly / AltStore)
+name: Build Portline iOS IPA (Sideload & TestFlight Ready)
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main, master ]
-  workflow_dispatch:
+
+concurrency:
+  group: ios-ipa-build
+  cancel-in-progress: true
 
 jobs:
-  build-ios:
-    name: Build Portline.ipa on macOS
-    runs-on: macos-14
+  build_ios_ipa:
+    name: Build Portline iOS IPA
+    runs-on: macos-15
+    timeout-minutes: 30
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,18 +28,17 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build unsigned iOS Release
+      - name: Build iOS App (No Codesign for Sideloadly / AltStore testing)
         run: flutter build ios --release --no-codesign
 
       - name: Package Portline.ipa
         run: |
           mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -r -9 Portline.ipa Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r Portline.ipa Payload
 
-      - name: Upload Portline.ipa artifact
+      - name: Upload Portline.ipa Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Portline-iOS-IPA
           path: Portline.ipa
-          retention-days: 14

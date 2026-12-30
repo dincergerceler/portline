@@ -1,4 +1,4 @@
-# Codemagic CI/CD — Build Portline.ipa on Mac mini M2 without owning a Mac
+# Codemagic CI/CD — Fast Mac mini M2 build (matches uydubul-pro setup)
 workflows:
   ios-unsigned-ipa:
     name: Portline iOS IPA (Test / Sideloadly)
@@ -11,19 +11,14 @@ workflows:
     scripts:
       - name: Get Flutter packages
         script: flutter pub get
-      - name: Install CocoaPods dependencies
+      - name: Build iOS unsigned IPA (Sideloadly / AltStore)
         script: |
-          cd ios
-          pod install --repo-update
-      - name: Build unsigned iOS Release
-        script: flutter build ios --release --no-codesign
-      - name: Package Portline.ipa
-        script: |
-          mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -r -9 Portline.ipa Payload
+          flutter build ios --release --no-codesign
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa && zip -r Portline.ipa Payload
     artifacts:
-      - Portline.ipa
+      - build/ios/ipa/Portline.ipa
 
   ios-release:
     name: Portline iOS App Store Release (TestFlight)
@@ -41,10 +36,6 @@ workflows:
     scripts:
       - name: Get Flutter packages
         script: flutter pub get
-      - name: Install CocoaPods dependencies
-        script: |
-          cd ios
-          pod install --repo-update
       - name: Set up code signing settings on Xcode project
         script: xcode-project use-profiles
       - name: Build IPA for App Store
