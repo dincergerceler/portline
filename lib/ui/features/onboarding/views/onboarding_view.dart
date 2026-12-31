@@ -46,43 +46,27 @@ class _OnboardingViewState extends State<OnboardingView> {
 
     final slides = [
       _SlideData(
-        eyebrow: s.isTr ? '01 / DOĞRUDAN KÖPRÜ' : '01 / DIRECT BRIDGE',
-        title: s.isTr
-            ? 'iPhone ve PC arasında\nkablosuz hat.'
-            : 'Wireless bridge between\niPhone and PC.',
-        body: s.isTr
-            ? 'Fotoğraf, 4K video ve belgeleri aynı Wi-Fi ağı üzerinden kalite kaybı olmadan saniyeler içinde aktarın.'
-            : 'Transfer photos, 4K videos and documents over local Wi-Fi in seconds with zero compression.',
+        eyebrow: s.ob1Eyebrow,
+        title: s.ob1Title,
+        body: s.ob1Body,
         illustration: _BridgeVisual(colors: c),
       ),
       _SlideData(
-        eyebrow: s.isTr ? '02 / SIFIR KURULUM' : '02 / ZERO INSTALL',
-        title: s.isTr
-            ? 'Bilgisayara program\nkurmanıza gerek yok.'
-            : 'Nothing to install\non your computer.',
-        body: s.isTr
-            ? 'Windows tarayıcısında ekrandaki kısa adresi açın veya QR kodu okutun. Sürükle-bırak ile anında gönderin.'
-            : 'Open the local address in any Windows browser or scan the QR code. Drag and drop files right onto your phone.',
+        eyebrow: s.ob2Eyebrow,
+        title: s.ob2Title,
+        body: s.ob2Body,
         illustration: _BrowserQrVisual(colors: c),
       ),
       _SlideData(
-        eyebrow: s.isTr ? '03 / ANLIK PANO & GALERİ' : '03 / LIVE CLIPBOARD',
-        title: s.isTr
-            ? 'Tek dokunuşla galeri\nve canlı pano.'
-            : 'One-tap Photos &\nlive clipboard.',
-        body: s.isTr
-            ? 'Fotoğraflarınızdan veya kameranızdan anında PC’ye gönderin; kopyaladığınız linkler iki cihaz arasında anında senkronize olsun.'
-            : 'Send straight from Photos or Camera, and copy links or text between phone and PC instantaneously.',
-        illustration: _ClipboardVisual(colors: c),
+        eyebrow: s.ob3Eyebrow,
+        title: s.ob3Title,
+        body: s.ob3Body,
+        illustration: _ClipboardVisual(colors: c, strings: s),
       ),
       _SlideData(
-        eyebrow: s.isTr ? '04 / GİZLİLİK ÖNCE GELİR' : '04 / PRIVACY FIRST',
-        title: s.isTr
-            ? 'Bulut yok, hesap yok.\n%100 yerel ağ.'
-            : 'No cloud, no account.\n100% local network.',
-        body: s.isTr
-            ? 'Dosyalarınız hiçbir dış sunucuya yüklenmez. Dilerseniz Ayarlar’dan 6 haneli oturum PIN kilidini aktif edebilirsiniz.'
-            : 'Your files never leave your Wi-Fi network. Enable 6-digit session PIN lock anytime in Settings.',
+        eyebrow: s.ob4Eyebrow,
+        title: s.ob4Title,
+        body: s.ob4Body,
         illustration: _SecurityVisual(colors: c),
       ),
     ];
@@ -126,7 +110,7 @@ class _OnboardingViewState extends State<OnboardingView> {
                         TextButton(
                           onPressed: widget.onComplete,
                           child: Text(
-                            s.isTr ? 'Geç' : 'Skip',
+                            s.skip,
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w500,
@@ -240,9 +224,7 @@ class _OnboardingViewState extends State<OnboardingView> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              isLast
-                                  ? (s.isTr ? 'Başla' : 'Get Started')
-                                  : (s.isTr ? 'Devam Et' : 'Continue'),
+                              isLast ? s.getStarted : s.next,
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -424,8 +406,9 @@ class _BrowserQrVisual extends StatelessWidget {
 }
 
 class _ClipboardVisual extends StatelessWidget {
-  const _ClipboardVisual({required this.colors});
+  const _ClipboardVisual({required this.colors, required this.strings});
   final PortlineColors colors;
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -435,20 +418,20 @@ class _ClipboardVisual extends StatelessWidget {
         _ChipIconBox(
           colors: colors,
           icon: CupertinoIcons.photo_on_rectangle,
-          label: 'Galeri',
+          label: strings.attachPhotos.split(' ').first,
           accent: true,
         ),
         const SizedBox(width: 12),
         _ChipIconBox(
           colors: colors,
           icon: CupertinoIcons.doc_text,
-          label: 'Belge',
+          label: strings.attachDocuments.split(' ').first,
         ),
         const SizedBox(width: 12),
         _ChipIconBox(
           colors: colors,
           icon: CupertinoIcons.doc_on_clipboard,
-          label: 'Pano',
+          label: strings.navClipboard,
         ),
       ],
     );

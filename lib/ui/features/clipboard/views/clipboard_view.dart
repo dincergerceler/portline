@@ -121,7 +121,7 @@ class _ClipboardViewState extends State<ClipboardView> {
                           visualDensity: VisualDensity.compact,
                         ),
                         child: Text(
-                          s.isTr ? 'Klavyeyi Kapat' : 'Done',
+                          s.dismissKeyboard,
                           style: TextStyle(
                             color: c.inkSecondary,
                             fontSize: 13,
@@ -243,7 +243,7 @@ class _ClipboardViewState extends State<ClipboardView> {
                                 vertical: 4,
                               ),
                               child: Text(
-                                s.isTr ? 'Kopyala' : 'Copy',
+                                s.copy,
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,

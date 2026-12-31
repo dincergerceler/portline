@@ -49,7 +49,7 @@ class SettingsService {
       autoSaveReceived: prefs.getBool(_kAutoSave) ?? true,
       keepScreenAwake: prefs.getBool(_kKeepAwake) ?? true,
       themePreference: theme,
-      languageCode: prefs.getString(_kLang) ?? 'tr',
+      languageCode: prefs.getString(_kLang) ?? 'system',
     );
   }
 

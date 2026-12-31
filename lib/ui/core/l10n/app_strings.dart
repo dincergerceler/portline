@@ -1,136 +1,1100 @@
+import 'dart:ui';
+
+class LanguageOption {
+  const LanguageOption(this.code, this.nativeName);
+
+  final String code;
+  final String nativeName;
+}
+
+/// Complete 9-language global dictionary + automatic device locale detection.
 class AppStrings {
-  const AppStrings(this.lang);
+  AppStrings(String rawCode) : lang = resolveLanguageCode(rawCode);
 
   final String lang;
+
   bool get isTr => lang == 'tr';
+  bool get isRtl => lang == 'ar';
+
+  static const List<LanguageOption> languages = [
+    LanguageOption('system', 'Auto (Device)'),
+    LanguageOption('en', 'English'),
+    LanguageOption('tr', 'Türkçe'),
+    LanguageOption('de', 'Deutsch'),
+    LanguageOption('es', 'Español'),
+    LanguageOption('fr', 'Français'),
+    LanguageOption('it', 'Italiano'),
+    LanguageOption('pt', 'Português'),
+    LanguageOption('ru', 'Русский'),
+    LanguageOption('ar', 'العربية'),
+  ];
+
+  static const Set<String> supportedCodes = {
+    'en',
+    'tr',
+    'de',
+    'es',
+    'fr',
+    'it',
+    'pt',
+    'ru',
+    'ar',
+  };
+
+  static String resolveLanguageCode(String rawCode) {
+    if (rawCode == 'system' || rawCode.isEmpty) {
+      final sys = PlatformDispatcher.instance.locale.languageCode.toLowerCase();
+      return supportedCodes.contains(sys) ? sys : 'en';
+    }
+    return supportedCodes.contains(rawCode) ? rawCode : 'en';
+  }
+
+  static String displayNameFor(String code) {
+    for (final opt in languages) {
+      if (opt.code == code) return opt.nativeName;
+    }
+    return 'English';
+  }
+
+  String _t(String key) {
+    final map = _dict[lang] ?? _dict['en']!;
+    return map[key] ?? _dict['en']![key] ?? key;
+  }
 
   String get appTitle => 'Portline';
-  String get navTransfer => isTr ? 'Aktarım' : 'Transfer';
-  String get navClipboard => isTr ? 'Pano' : 'Clipboard';
-  String get navSettings => isTr ? 'Ayarlar' : 'Settings';
+  String get navTransfer => _t('navTransfer');
+  String get navClipboard => _t('navClipboard');
+  String get navSettings => _t('navSettings');
 
-  String get serverReady => isTr ? 'Bağlantı Aktif' : 'Connected';
-  String get serverStopped => isTr ? 'Bağlantı Kapalı' : 'Disconnected';
-  String get pcOpenHint => isTr
-      ? 'Bilgisayar tarayıcısında bu adresi açın'
-      : 'Open this address in your PC browser';
-  String get connectedDevices => isTr ? 'Bağlı tarayıcı' : 'Connected browser';
-  String get copyAddress => isTr ? 'Adresi Kopyala' : 'Copy Address';
-  String get copied => isTr ? 'Kopyalandı' : 'Copied';
-  String get showQr => isTr ? 'QR Kod' : 'QR Code';
-  String get qrSubtitle => isTr
-      ? 'Aynı Wi-Fi ağındaki cihazdan okutun veya adresi tarayıcıya yazın.'
-      : 'Scan from a device on the same Wi-Fi or enter the address in a browser.';
-  String get close => isTr ? 'Kapat' : 'Close';
+  String get serverReady => _t('serverReady');
+  String get serverStopped => _t('serverStopped');
+  String get pcOpenHint => _t('pcOpenHint');
+  String get connectedDevices => _t('connectedDevices');
+  String get copyAddress => _t('copyAddress');
+  String get copied => _t('copied');
+  String get showQr => _t('showQr');
+  String get qrSubtitle => _t('qrSubtitle');
+  String get close => _t('close');
 
-  String get sendFiles => isTr ? 'Gönder' : 'Send';
-  String get sendClipboard => isTr ? 'Pano Gönder' : 'Send Clipboard';
-  String get startBridge => isTr ? 'Başlat' : 'Start';
-  String get stopBridge => isTr ? 'Durdur' : 'Stop';
+  String get sendFiles => _t('sendFiles');
+  String get sendClipboard => _t('sendClipboard');
+  String get startBridge => _t('startBridge');
+  String get stopBridge => _t('stopBridge');
 
-  String get laptopTapTitle =>
-      isTr ? 'Bilgisayara Gönder' : 'Send to Computer';
-  String get laptopTapSub => isTr
-      ? 'Fotoğraf veya belge seçmek için ekrana dokun'
-      : 'Tap screen to pick photos or documents';
-  String get attachTitle => isTr ? 'Ne göndermek istersin?' : 'What to send?';
-  String get attachPhotos => isTr ? 'Fotoğraf ve Video' : 'Photos & Videos';
-  String get attachPhotosSub =>
-      isTr ? 'iPhone galerisinden orijinal kalitede seç' : 'Pick from Photos in original quality';
-  String get attachCamera => isTr ? 'Kamera' : 'Camera';
-  String get attachCameraSub =>
-      isTr ? 'Anlık fotoğraf çek ve PC\'ye gönder' : 'Take a photo and send to PC';
-  String get attachDocuments => isTr ? 'Belge ve Dosya' : 'Documents & Files';
-  String get attachDocumentsSub =>
-      isTr ? 'PDF, Word, ZIP ve tüm dosyalar' : 'PDF, Word, ZIP and any file';
+  String get laptopTapTitle => _t('laptopTapTitle');
+  String get laptopTapSub => _t('laptopTapSub');
+  String get attachTitle => _t('attachTitle');
+  String get attachPhotos => _t('attachPhotos');
+  String get attachPhotosSub => _t('attachPhotosSub');
+  String get attachCamera => _t('attachCamera');
+  String get attachCameraSub => _t('attachCameraSub');
+  String get attachDocuments => _t('attachDocuments');
+  String get attachDocumentsSub => _t('attachDocumentsSub');
 
-  String get saveToGallery => isTr ? 'Galeriye Kaydet' : 'Save to Photos';
-  String get savedToGallery =>
-      isTr ? 'Fotoğraflar galerisine kaydedildi' : 'Saved to Photos library';
-  String get saveToGalleryFailed =>
-      isTr ? 'Galeri izni verilmedi veya kaydedilemedi' : 'Could not save to Photos';
-  String get shareOrSaveFiles =>
-      isTr ? 'Paylaş / Dosyalara Kaydet' : 'Share / Save to Files';
+  String get saveToGallery => _t('saveToGallery');
+  String get saveToGallerySub => _t('saveToGallerySub');
+  String get savedToGallery => _t('savedToGallery');
+  String get saveToGalleryFailed => _t('saveToGalleryFailed');
+  String get shareOrSaveFiles => _t('shareOrSaveFiles');
+  String get shareOrSaveFilesSub => _t('shareOrSaveFilesSub');
 
-  String get sharedFiles => isTr ? 'Paylaşılan Dosyalar' : 'Shared Files';
-  String get noFilesTitle =>
-      isTr ? 'Henüz aktarım yok' : 'No transfers yet';
-  String get noFilesSub => isTr
-      ? 'Buradan dosya seçin veya PC tarayıcısına sürükleyip bırakın.'
-      : 'Pick files here or drag and drop in your PC browser.';
-  String get outgoing => isTr ? 'Cihaz → PC' : 'Device → PC';
-  String get incoming => isTr ? 'PC → Cihaz' : 'PC → Device';
-  String get saveOrShare => isTr ? 'Kaydet / Paylaş' : 'Save / Share';
-  String get openPortlineFolder =>
-      isTr ? 'Dosyalar’da Portline Klasörünü Aç' : 'Open Portline Folder in Files';
-  String get openPortlineFolderSub =>
-      isTr ? 'Kaydedilen tüm dosyaları Dosyalar uygulamasında gör' : 'View all saved files in the Files app';
-  String get reconnect => isTr ? 'Bağlantıyı Yenile' : 'Refresh Connection';
-  String get savedFolderHint =>
-      isTr ? 'Dosyalar › Portline klasöründe' : 'Saved in Files › Portline';
-  String get fileNotFound =>
-      isTr ? 'Dosya cihazda bulunamadı' : 'File not found on device';
+  String get sharedFiles => _t('sharedFiles');
+  String get noFilesTitle => _t('noFilesTitle');
+  String get noFilesSub => _t('noFilesSub');
+  String get outgoing => _t('outgoing');
+  String get incoming => _t('incoming');
+  String get saveOrShare => _t('saveOrShare');
+  String get openPortlineFolder => _t('openPortlineFolder');
+  String get openPortlineFolderSub => _t('openPortlineFolderSub');
+  String get reconnect => _t('reconnect');
+  String get savedFolderHint => _t('savedFolderHint');
+  String get fileNotFound => _t('fileNotFound');
+  String get clipboardEmptyToast => _t('clipboardEmptyToast');
 
-  String get clipboardHeader => isTr ? 'Canlı Pano' : 'Live Clipboard';
-  String get clipboardHint => isTr
-      ? 'PC\'ye göndermek için metin veya bağlantı yazın...'
-      : 'Type or paste text or a link to send to PC...';
-  String get pasteFromClipboard => isTr ? 'Yapıştır' : 'Paste';
-  String get send => isTr ? 'Gönder' : 'Send';
-  String get clipboardEmpty => isTr
-      ? 'Pano geçmişi boş. Telefon veya PC\'den metin gönderdiğinizde anında burada görünür.'
-      : 'Clipboard is empty. Text sent from phone or PC appears here instantly.';
-  String get clear => isTr ? 'Temizle' : 'Clear';
-  String get sourceDevice => isTr ? 'Bu Cihaz' : 'This Device';
-  String get sourceBrowser => isTr ? 'PC Tarayıcı' : 'PC Browser';
+  String get clipboardHeader => _t('clipboardHeader');
+  String get clipboardHint => _t('clipboardHint');
+  String get pasteFromClipboard => _t('pasteFromClipboard');
+  String get dismissKeyboard => _t('dismissKeyboard');
+  String get copy => _t('copy');
+  String get send => _t('send');
+  String get clipboardEmpty => _t('clipboardEmpty');
+  String get clear => _t('clear');
+  String get sourceDevice => _t('sourceDevice');
+  String get sourceBrowser => _t('sourceBrowser');
 
   // Settings
-  String get sectionDevice => isTr ? 'CİHAZ VE AĞ' : 'DEVICE & NETWORK';
-  String get deviceName => isTr ? 'Cihaz Adı' : 'Device Name';
-  String get portNumber => isTr ? 'Yerel Port' : 'Local Port';
-  String get localIpLabel => isTr ? 'Yerel IP Adresi' : 'Local IP Address';
+  String get sectionDevice => _t('sectionDevice');
+  String get deviceName => _t('deviceName');
+  String get portNumber => _t('portNumber');
+  String get localIpLabel => _t('localIpLabel');
 
-  String get sectionSecurity => isTr ? 'GÜVENLİK' : 'SECURITY';
-  String get pinProtection => isTr ? 'Oturum PIN Koruması' : 'Session PIN Lock';
-  String get pinProtectionSub => isTr
-      ? 'PC tarayıcısı bağlanırken 6 haneli kod ister'
-      : 'Require 6-digit code in PC browser';
-  String get activePin => isTr ? 'Aktif PIN Kodu' : 'Active PIN';
-  String get regeneratePin => isTr ? 'Yenile' : 'Regenerate';
-  String get localOnlyLabel => isTr ? 'Bulut Kullanımı' : 'Cloud Usage';
-  String get localOnlyValue => isTr ? 'Kapalı (Sadece Wi-Fi)' : 'Off (Local Wi-Fi Only)';
+  String get sectionSecurity => _t('sectionSecurity');
+  String get pinProtection => _t('pinProtection');
+  String get pinProtectionSub => _t('pinProtectionSub');
+  String get activePin => _t('activePin');
+  String get regeneratePin => _t('regeneratePin');
+  String get localOnlyLabel => _t('localOnlyLabel');
+  String get localOnlyValue => _t('localOnlyValue');
 
-  String get sectionMedia => isTr ? 'MEDYA VE FORMAT' : 'MEDIA & FORMAT';
-  String get heicConvert =>
-      isTr ? 'HEIC → JPG Dönüştür' : 'Convert HEIC → JPG';
-  String get heicConvertSub => isTr
-      ? 'Windows uyumluluğu için fotoğrafları JPG olarak hazırlar'
-      : 'Prepares photos as JPG for seamless Windows viewing';
-  String get preserveExif =>
-      isTr ? 'Orijinal Kalite & EXIF' : 'Original Quality & EXIF';
-  String get preserveExifSub => isTr
-      ? 'Sıkıştırma yapmadan çekim tarihi ve konumu korur'
-      : 'Keeps full resolution and photo metadata intact';
-  String get autoSave =>
-      isTr ? 'Gelenleri Otomatik Kaydet' : 'Auto-Save Incoming';
-  String get autoSaveSub => isTr
-      ? 'PC\'den gelen dosyaları Portline klasörüne kaydeder'
-      : 'Saves incoming PC files to the Portline folder';
+  String get sectionMedia => _t('sectionMedia');
+  String get heicConvert => _t('heicConvert');
+  String get heicConvertSub => _t('heicConvertSub');
+  String get preserveExif => _t('preserveExif');
+  String get preserveExifSub => _t('preserveExifSub');
+  String get autoSave => _t('autoSave');
+  String get autoSaveSub => _t('autoSaveSub');
 
-  String get sectionApp => isTr ? 'GÖRÜNÜM VE DAVRANIŞ' : 'APPEARANCE & BEHAVIOR';
-  String get theme => isTr ? 'Tema' : 'Theme';
-  String get themeLight => isTr ? 'Açık' : 'Light';
-  String get themeDark => isTr ? 'Koyu' : 'Dark';
-  String get themeSystem => isTr ? 'Sistem' : 'System';
-  String get language => isTr ? 'Dil' : 'Language';
-  String get keepAwake =>
-      isTr ? 'Aktarım Sırasında Ekranı Açık Tut' : 'Keep Screen Awake';
+  String get sectionApp => _t('sectionApp');
+  String get theme => _t('theme');
+  String get themeLight => _t('themeLight');
+  String get themeDark => _t('themeDark');
+  String get themeSystem => _t('themeSystem');
+  String get language => _t('language');
+  String get keepAwake => _t('keepAwake');
 
-  String get sectionMaintenance => isTr ? 'BAKIM VE BİLGİ' : 'MAINTENANCE & INFO';
-  String get clearHistory => isTr ? 'Aktarım Geçmişini Temizle' : 'Clear Transfer History';
-  String get historyCleared => isTr ? 'Geçmiş temizlendi' : 'History cleared';
-  String get version => isTr ? 'Sürüm' : 'Version';
-  String get save => isTr ? 'Kaydet' : 'Save';
-  String get cancel => isTr ? 'Vazgeç' : 'Cancel';
-  String get edit => isTr ? 'Düzenle' : 'Edit';
+  String get sectionMaintenance => _t('sectionMaintenance');
+  String get replayIntro => _t('replayIntro');
+  String get clearHistory => _t('clearHistory');
+  String get historyCleared => _t('historyCleared');
+  String get version => _t('version');
+  String get save => _t('save');
+  String get cancel => _t('cancel');
+
+  // Onboarding
+  String get skip => _t('skip');
+  String get next => _t('next');
+  String get getStarted => _t('getStarted');
+  String get ob1Eyebrow => _t('ob1Eyebrow');
+  String get ob1Title => _t('ob1Title');
+  String get ob1Body => _t('ob1Body');
+  String get ob2Eyebrow => _t('ob2Eyebrow');
+  String get ob2Title => _t('ob2Title');
+  String get ob2Body => _t('ob2Body');
+  String get ob3Eyebrow => _t('ob3Eyebrow');
+  String get ob3Title => _t('ob3Title');
+  String get ob3Body => _t('ob3Body');
+  String get ob4Eyebrow => _t('ob4Eyebrow');
+  String get ob4Title => _t('ob4Title');
+  String get ob4Body => _t('ob4Body');
+
+  static const Map<String, Map<String, String>> _dict = {
+    'en': {
+      'navTransfer': 'Transfer',
+      'navClipboard': 'Clipboard',
+      'navSettings': 'Settings',
+      'serverReady': 'Connected',
+      'serverStopped': 'Disconnected',
+      'pcOpenHint': 'Open this address in your PC browser',
+      'connectedDevices': 'Connected',
+      'copyAddress': 'Copy Address',
+      'copied': 'Copied',
+      'showQr': 'QR Code',
+      'qrSubtitle': 'Scan from a device on the same Wi-Fi or enter the address in a browser.',
+      'close': 'Close',
+      'sendFiles': 'Send',
+      'sendClipboard': 'Send Clipboard',
+      'startBridge': 'Start',
+      'stopBridge': 'Stop',
+      'laptopTapTitle': 'Send to Computer',
+      'laptopTapSub': 'Tap screen to pick photos or documents',
+      'attachTitle': 'What to send?',
+      'attachPhotos': 'Photos & Videos',
+      'attachPhotosSub': 'Pick from Photos in original quality',
+      'attachCamera': 'Camera',
+      'attachCameraSub': 'Take a photo and send to PC',
+      'attachDocuments': 'Documents & Files',
+      'attachDocumentsSub': 'PDF, Word, ZIP and any file',
+      'saveToGallery': 'Save to Photos',
+      'saveToGallerySub': 'Save directly to iPhone Photos library',
+      'savedToGallery': 'Saved to Photos library',
+      'saveToGalleryFailed': 'Could not save to Photos',
+      'shareOrSaveFiles': 'Share / Save to Files',
+      'shareOrSaveFilesSub': 'Save to Files or open in another app',
+      'sharedFiles': 'Shared Files',
+      'noFilesTitle': 'No transfers yet',
+      'noFilesSub': 'Pick files here or drag and drop in your PC browser.',
+      'outgoing': 'Device → PC',
+      'incoming': 'PC → Device',
+      'saveOrShare': 'Save / Share',
+      'openPortlineFolder': 'Open Portline Folder',
+      'openPortlineFolderSub': 'View saved files in the Files app',
+      'reconnect': 'Refresh Connection',
+      'savedFolderHint': 'Files › Portline',
+      'fileNotFound': 'File not found on device',
+      'clipboardEmptyToast': 'Device clipboard is empty',
+      'clipboardHeader': 'Live Clipboard',
+      'clipboardHint': 'Type or paste text or a link to send to PC...',
+      'pasteFromClipboard': 'Paste',
+      'dismissKeyboard': 'Done',
+      'copy': 'Copy',
+      'send': 'Send',
+      'clipboardEmpty': 'Clipboard is empty. Text sent from phone or PC appears here instantly.',
+      'clear': 'Clear',
+      'sourceDevice': 'This Device',
+      'sourceBrowser': 'PC Browser',
+      'sectionDevice': 'DEVICE & NETWORK',
+      'deviceName': 'Device Name',
+      'portNumber': 'Local Port',
+      'localIpLabel': 'Local IP Address',
+      'sectionSecurity': 'SECURITY',
+      'pinProtection': 'Session PIN Lock',
+      'pinProtectionSub': 'Require 6-digit code in PC browser',
+      'activePin': 'Active PIN',
+      'regeneratePin': 'Regenerate',
+      'localOnlyLabel': 'Cloud Usage',
+      'localOnlyValue': 'Off (Local Wi-Fi Only)',
+      'sectionMedia': 'MEDIA & FORMAT',
+      'heicConvert': 'Convert HEIC → JPG',
+      'heicConvertSub': 'Prepares photos as JPG for Windows compatibility',
+      'preserveExif': 'Original Quality & EXIF',
+      'preserveExifSub': 'Keeps full resolution and photo metadata intact',
+      'autoSave': 'Auto-Save Incoming',
+      'autoSaveSub': 'Saves incoming PC files to the Portline folder',
+      'sectionApp': 'APPEARANCE & BEHAVIOR',
+      'theme': 'Theme',
+      'themeLight': 'Light',
+      'themeDark': 'Dark',
+      'themeSystem': 'Auto',
+      'language': 'Language',
+      'keepAwake': 'Keep Screen Awake',
+      'sectionMaintenance': 'MAINTENANCE & INFO',
+      'replayIntro': 'Replay Intro',
+      'clearHistory': 'Clear Transfer History',
+      'historyCleared': 'History cleared',
+      'version': 'Version',
+      'save': 'Save',
+      'cancel': 'Cancel',
+      'skip': 'Skip',
+      'next': 'Continue',
+      'getStarted': 'Get Started',
+      'ob1Eyebrow': '01 / DIRECT BRIDGE',
+      'ob1Title': 'Wireless bridge between\niPhone and PC.',
+      'ob1Body': 'Transfer photos, 4K videos and documents over local Wi-Fi in seconds with zero compression.',
+      'ob2Eyebrow': '02 / ZERO INSTALL',
+      'ob2Title': 'Nothing to install\non your computer.',
+      'ob2Body': 'Open the local address in any Windows browser or scan the QR code. Drag and drop files right onto your phone.',
+      'ob3Eyebrow': '03 / PHOTOS & CLIPBOARD',
+      'ob3Title': 'One-tap Photos &\nlive clipboard.',
+      'ob3Body': 'Send straight from Photos or Camera, and sync copied links or text between phone and PC instantly.',
+      'ob4Eyebrow': '04 / PRIVACY FIRST',
+      'ob4Title': 'No cloud, no account.\n100% local network.',
+      'ob4Body': 'Your files never leave your Wi-Fi network. Enable 6-digit session PIN lock anytime in Settings.',
+    },
+    'tr': {
+      'navTransfer': 'Aktarım',
+      'navClipboard': 'Pano',
+      'navSettings': 'Ayarlar',
+      'serverReady': 'Bağlantı Aktif',
+      'serverStopped': 'Bağlantı Kapalı',
+      'pcOpenHint': 'Bilgisayar tarayıcısında bu adresi açın',
+      'connectedDevices': 'Bağlı',
+      'copyAddress': 'Adresi Kopyala',
+      'copied': 'Kopyalandı',
+      'showQr': 'QR Kod',
+      'qrSubtitle': 'Aynı Wi-Fi ağındaki cihazdan okutun veya adresi tarayıcıya yazın.',
+      'close': 'Kapat',
+      'sendFiles': 'Gönder',
+      'sendClipboard': 'Pano Gönder',
+      'startBridge': 'Başlat',
+      'stopBridge': 'Durdur',
+      'laptopTapTitle': 'Bilgisayara Gönder',
+      'laptopTapSub': 'Fotoğraf veya belge seçmek için ekrana dokun',
+      'attachTitle': 'Ne göndermek istersin?',
+      'attachPhotos': 'Fotoğraf ve Video',
+      'attachPhotosSub': 'iPhone galerisinden orijinal kalitede seç',
+      'attachCamera': 'Kamera',
+      'attachCameraSub': 'Anlık fotoğraf çek ve PC\'ye gönder',
+      'attachDocuments': 'Belge ve Dosya',
+      'attachDocumentsSub': 'PDF, Word, ZIP ve tüm dosyalar',
+      'saveToGallery': 'Galeriye Kaydet',
+      'saveToGallerySub': 'Doğrudan iPhone Fotoğraflar uygulamasına kaydet',
+      'savedToGallery': 'Fotoğraflar galerisine kaydedildi',
+      'saveToGalleryFailed': 'Galeri izni verilmedi veya kaydedilemedi',
+      'shareOrSaveFiles': 'Paylaş / Dosyalara Kaydet',
+      'shareOrSaveFilesSub': 'Dosyalara kaydet veya başka uygulamada aç',
+      'sharedFiles': 'Paylaşılan Dosyalar',
+      'noFilesTitle': 'Henüz aktarım yok',
+      'noFilesSub': 'Buradan dosya seçin veya PC tarayıcısına sürükleyip bırakın.',
+      'outgoing': 'Cihaz → PC',
+      'incoming': 'PC → Cihaz',
+      'saveOrShare': 'Kaydet / Paylaş',
+      'openPortlineFolder': 'Portline Klasörünü Aç',
+      'openPortlineFolderSub': 'Kaydedilen dosyaları Dosyalar uygulamasında gör',
+      'reconnect': 'Bağlantıyı Yenile',
+      'savedFolderHint': 'Dosyalar › Portline',
+      'fileNotFound': 'Dosya cihazda bulunamadı',
+      'clipboardEmptyToast': 'Cihaz panosu boş',
+      'clipboardHeader': 'Canlı Pano',
+      'clipboardHint': 'PC\'ye göndermek için metin veya bağlantı yazın...',
+      'pasteFromClipboard': 'Yapıştır',
+      'dismissKeyboard': 'Klavyeyi Kapat',
+      'copy': 'Kopyala',
+      'send': 'Gönder',
+      'clipboardEmpty': 'Pano geçmişi boş. Telefon veya PC\'den metin gönderdiğinizde anında burada görünür.',
+      'clear': 'Temizle',
+      'sourceDevice': 'Bu Cihaz',
+      'sourceBrowser': 'PC Tarayıcı',
+      'sectionDevice': 'CİHAZ VE AĞ',
+      'deviceName': 'Cihaz Adı',
+      'portNumber': 'Yerel Port',
+      'localIpLabel': 'Yerel IP Adresi',
+      'sectionSecurity': 'GÜVENLİK',
+      'pinProtection': 'Oturum PIN Koruması',
+      'pinProtectionSub': 'PC tarayıcısı bağlanırken 6 haneli kod ister',
+      'activePin': 'Aktif PIN Kodu',
+      'regeneratePin': 'Yenile',
+      'localOnlyLabel': 'Bulut Kullanımı',
+      'localOnlyValue': 'Kapalı (Sadece Wi-Fi)',
+      'sectionMedia': 'MEDYA VE FORMAT',
+      'heicConvert': 'HEIC → JPG Dönüştür',
+      'heicConvertSub': 'Windows uyumluluğu için fotoğrafları JPG hazırlar',
+      'preserveExif': 'Orijinal Kalite & EXIF',
+      'preserveExifSub': 'Sıkıştırma yapmadan çekim tarihi ve konumu korur',
+      'autoSave': 'Gelenleri Otomatik Kaydet',
+      'autoSaveSub': 'PC\'den gelen dosyaları Portline klasörüne kaydeder',
+      'sectionApp': 'GÖRÜNÜM VE DAVRANIŞ',
+      'theme': 'Tema',
+      'themeLight': 'Açık',
+      'themeDark': 'Koyu',
+      'themeSystem': 'Sistem',
+      'language': 'Dil',
+      'keepAwake': 'Aktarım Sırasında Ekranı Açık Tut',
+      'sectionMaintenance': 'BAKIM VE BİLGİ',
+      'replayIntro': 'Tanıtımı Tekrar Gör',
+      'clearHistory': 'Aktarım Geçmişini Temizle',
+      'historyCleared': 'Geçmiş temizlendi',
+      'version': 'Sürüm',
+      'save': 'Kaydet',
+      'cancel': 'Vazgeç',
+      'skip': 'Geç',
+      'next': 'Devam Et',
+      'getStarted': 'Başla',
+      'ob1Eyebrow': '01 / DOĞRUDAN KÖPRÜ',
+      'ob1Title': 'iPhone ve PC arasında\nkablosuz hat.',
+      'ob1Body': 'Fotoğraf, 4K video ve belgeleri aynı Wi-Fi ağı üzerinden kalite kaybı olmadan saniyeler içinde aktarın.',
+      'ob2Eyebrow': '02 / SIFIR KURULUM',
+      'ob2Title': 'Bilgisayara program\nkurmanıza gerek yok.',
+      'ob2Body': 'Windows tarayıcısında ekrandaki kısa adresi açın veya QR kodu okutun. Sürükle-bırak ile anında gönderin.',
+      'ob3Eyebrow': '03 / GALERİ VE CANLI PANO',
+      'ob3Title': 'Tek dokunuşla galeri\nve canlı pano.',
+      'ob3Body': 'Fotoğraflarınızdan veya kameranızdan anında PC’ye gönderin; kopyaladığınız linkler iki cihaz arasında senkronize olsun.',
+      'ob4Eyebrow': '04 / GİZLİLİK ÖNCE GELİR',
+      'ob4Title': 'Bulut yok, hesap yok.\n%100 yerel ağ.',
+      'ob4Body': 'Dosyalarınız hiçbir dış sunucuya yüklenmez. Dilerseniz Ayarlar’dan 6 haneli oturum PIN kilidini açabilirsiniz.',
+    },
+    'de': {
+      'navTransfer': 'Übertragung',
+      'navClipboard': 'Zwischenablage',
+      'navSettings': 'Einstellungen',
+      'serverReady': 'Verbunden',
+      'serverStopped': 'Getrennt',
+      'pcOpenHint': 'Diese Adresse im PC-Browser öffnen',
+      'connectedDevices': 'Verbunden',
+      'copyAddress': 'Adresse kopieren',
+      'copied': 'Kopiert',
+      'showQr': 'QR-Code',
+      'qrSubtitle': 'Im selben WLAN scannen oder Adresse im Browser eingeben.',
+      'close': 'Schließen',
+      'sendFiles': 'Senden',
+      'sendClipboard': 'Ablage senden',
+      'startBridge': 'Starten',
+      'stopBridge': 'Stoppen',
+      'laptopTapTitle': 'An Computer senden',
+      'laptopTapSub': 'Tippen, um Fotos oder Dokumente auszuwählen',
+      'attachTitle': 'Was möchten Sie senden?',
+      'attachPhotos': 'Fotos & Videos',
+      'attachPhotosSub': 'In Originalqualität aus Fotos wählen',
+      'attachCamera': 'Kamera',
+      'attachCameraSub': 'Foto aufnehmen und an PC senden',
+      'attachDocuments': 'Dokumente & Dateien',
+      'attachDocumentsSub': 'PDF, Word, ZIP und beliebige Dateien',
+      'saveToGallery': 'In Fotos sichern',
+      'saveToGallerySub': 'Direkt in der iPhone-Fotomediathek speichern',
+      'savedToGallery': 'In Fotos gespeichert',
+      'saveToGalleryFailed': 'Speichern fehlgeschlagen',
+      'shareOrSaveFiles': 'Teilen / In Dateien sichern',
+      'shareOrSaveFilesSub': 'In Dateien sichern oder in anderer App öffnen',
+      'sharedFiles': 'Geteilte Dateien',
+      'noFilesTitle': 'Noch keine Übertragungen',
+      'noFilesSub': 'Hier Dateien wählen oder im PC-Browser ablegen.',
+      'outgoing': 'Gerät → PC',
+      'incoming': 'PC → Gerät',
+      'saveOrShare': 'Sichern / Teilen',
+      'openPortlineFolder': 'Portline-Ordner öffnen',
+      'openPortlineFolderSub': 'Gespeicherte Dateien in der Dateien-App ansehen',
+      'reconnect': 'Verbindung aktualisieren',
+      'savedFolderHint': 'Dateien › Portline',
+      'fileNotFound': 'Datei nicht gefunden',
+      'clipboardEmptyToast': 'Zwischenablage ist leer',
+      'clipboardHeader': 'Live-Zwischenablage',
+      'clipboardHint': 'Text oder Link zum Senden an den PC eingeben...',
+      'pasteFromClipboard': 'Einfügen',
+      'dismissKeyboard': 'Fertig',
+      'copy': 'Kopieren',
+      'send': 'Senden',
+      'clipboardEmpty': 'Zwischenablage ist leer.',
+      'clear': 'Leeren',
+      'sourceDevice': 'Dieses Gerät',
+      'sourceBrowser': 'PC-Browser',
+      'sectionDevice': 'GERÄT & NETZWERK',
+      'deviceName': 'Gerätename',
+      'portNumber': 'Lokaler Port',
+      'localIpLabel': 'Lokale IP-Adresse',
+      'sectionSecurity': 'SICHERHEIT',
+      'pinProtection': 'Sitzungs-PIN',
+      'pinProtectionSub': '6-stelligen Code im PC-Browser anfordern',
+      'activePin': 'Aktive PIN',
+      'regeneratePin': 'Neu',
+      'localOnlyLabel': 'Cloud-Nutzung',
+      'localOnlyValue': 'Aus (Nur lokales WLAN)',
+      'sectionMedia': 'MEDIEN & FORMAT',
+      'heicConvert': 'HEIC → JPG konvertieren',
+      'heicConvertSub': 'Bereitet Fotos als JPG für Windows vor',
+      'preserveExif': 'Originalqualität & EXIF',
+      'preserveExifSub': 'Behält volle Auflösung und Metadaten bei',
+      'autoSave': 'Eingehende sichern',
+      'autoSaveSub': 'Speichert Dateien im Portline-Ordner',
+      'sectionApp': 'DARSTELLUNG',
+      'theme': 'Design',
+      'themeLight': 'Hell',
+      'themeDark': 'Dunkel',
+      'themeSystem': 'Auto',
+      'language': 'Sprache',
+      'keepAwake': 'Bildschirm aktiv lassen',
+      'sectionMaintenance': 'WARTUNG & INFO',
+      'replayIntro': 'Einführung erneut ansehen',
+      'clearHistory': 'Verlauf löschen',
+      'historyCleared': 'Verlauf gelöscht',
+      'version': 'Version',
+      'save': 'Speichern',
+      'cancel': 'Abbrechen',
+      'skip': 'Überspringen',
+      'next': 'Weiter',
+      'getStarted': 'Loslegen',
+      'ob1Eyebrow': '01 / DIREKTBRÜCKE',
+      'ob1Title': 'Kabellose Brücke zwischen\niPhone und PC.',
+      'ob1Body': 'Übertragen Sie Fotos, 4K-Videos und Dokumente im lokalen WLAN ohne Qualitätsverlust.',
+      'ob2Eyebrow': '02 / KEINE INSTALLATION',
+      'ob2Title': 'Keine PC-Software\nerforderlich.',
+      'ob2Body': 'Adresse im Browser öffnen oder QR-Code scannen. Dateien einfach per Drag & Drop senden.',
+      'ob3Eyebrow': '03 / FOTOS & ABLAGE',
+      'ob3Title': 'Fotos & Live-Ablage\nmit einem Tipp.',
+      'ob3Body': 'Direkt aus Fotos oder Kamera senden und Links sofort zwischen iPhone und PC teilen.',
+      'ob4Eyebrow': '04 / DATENSCHUTZ',
+      'ob4Title': 'Keine Cloud, kein Konto.\n100 % lokal.',
+      'ob4Body': 'Ihre Dateien verlassen nie Ihr WLAN. Optional mit 6-stelliger Sitzungs-PIN geschützt.',
+    },
+    'es': {
+      'navTransfer': 'Transferir',
+      'navClipboard': 'Portapapeles',
+      'navSettings': 'Ajustes',
+      'serverReady': 'Conectado',
+      'serverStopped': 'Desconectado',
+      'pcOpenHint': 'Abre esta dirección en tu navegador de PC',
+      'connectedDevices': 'Conectados',
+      'copyAddress': 'Copiar dirección',
+      'copied': 'Copiado',
+      'showQr': 'Código QR',
+      'qrSubtitle': 'Escanea en el mismo Wi-Fi o escribe la dirección en el navegador.',
+      'close': 'Cerrar',
+      'sendFiles': 'Enviar',
+      'sendClipboard': 'Enviar texto',
+      'startBridge': 'Iniciar',
+      'stopBridge': 'Detener',
+      'laptopTapTitle': 'Enviar al ordenador',
+      'laptopTapSub': 'Toca la pantalla para elegir fotos o documentos',
+      'attachTitle': '¿Qué deseas enviar?',
+      'attachPhotos': 'Fotos y vídeos',
+      'attachPhotosSub': 'Elegir de Fotos en calidad original',
+      'attachCamera': 'Cámara',
+      'attachCameraSub': 'Haz una foto y envíala al PC',
+      'attachDocuments': 'Documentos y archivos',
+      'attachDocumentsSub': 'PDF, Word, ZIP y cualquier archivo',
+      'saveToGallery': 'Guardar en Fotos',
+      'saveToGallerySub': 'Guardar directamente en la galería del iPhone',
+      'savedToGallery': 'Guardado en Fotos',
+      'saveToGalleryFailed': 'No se pudo guardar en Fotos',
+      'shareOrSaveFiles': 'Compartir / Guardar en Archivos',
+      'shareOrSaveFilesSub': 'Guardar en Archivos o abrir en otra app',
+      'sharedFiles': 'Archivos compartidos',
+      'noFilesTitle': 'Sin transferencias aún',
+      'noFilesSub': 'Elige archivos aquí o arrástralos en el navegador del PC.',
+      'outgoing': 'Dispositivo → PC',
+      'incoming': 'PC → Dispositivo',
+      'saveOrShare': 'Guardar / Compartir',
+      'openPortlineFolder': 'Abrir carpeta Portline',
+      'openPortlineFolderSub': 'Ver archivos guardados en la app Archivos',
+      'reconnect': 'Actualizar conexión',
+      'savedFolderHint': 'Archivos › Portline',
+      'fileNotFound': 'Archivo no encontrado',
+      'clipboardEmptyToast': 'El portapapeles está vacío',
+      'clipboardHeader': 'Portapapeles en vivo',
+      'clipboardHint': 'Escribe o pega texto o un enlace para enviar al PC...',
+      'pasteFromClipboard': 'Pegar',
+      'dismissKeyboard': 'Listo',
+      'copy': 'Copiar',
+      'send': 'Enviar',
+      'clipboardEmpty': 'El portapapeles está vacío.',
+      'clear': 'Limpiar',
+      'sourceDevice': 'Este dispositivo',
+      'sourceBrowser': 'Navegador PC',
+      'sectionDevice': 'DISPOSITIVO Y RED',
+      'deviceName': 'Nombre del dispositivo',
+      'portNumber': 'Puerto local',
+      'localIpLabel': 'Dirección IP local',
+      'sectionSecurity': 'SEGURIDAD',
+      'pinProtection': 'PIN de sesión',
+      'pinProtectionSub': 'Pedir código de 6 dígitos en el navegador',
+      'activePin': 'PIN activo',
+      'regeneratePin': 'Renovar',
+      'localOnlyLabel': 'Uso de nube',
+      'localOnlyValue': 'Desactivado (Solo Wi-Fi)',
+      'sectionMedia': 'MEDIOS Y FORMATO',
+      'heicConvert': 'Convertir HEIC → JPG',
+      'heicConvertSub': 'Prepara fotos como JPG para Windows',
+      'preserveExif': 'Calidad original y EXIF',
+      'preserveExifSub': 'Mantiene resolución y metadatos completos',
+      'autoSave': 'Guardar entrantes',
+      'autoSaveSub': 'Guarda archivos en la carpeta Portline',
+      'sectionApp': 'APARIENCIA',
+      'theme': 'Tema',
+      'themeLight': 'Claro',
+      'themeDark': 'Oscuro',
+      'themeSystem': 'Auto',
+      'language': 'Idioma',
+      'keepAwake': 'Mantener pantalla activa',
+      'sectionMaintenance': 'MANTENIMIENTO',
+      'replayIntro': 'Ver introducción',
+      'clearHistory': 'Borrar historial',
+      'historyCleared': 'Historial borrado',
+      'version': 'Versión',
+      'save': 'Guardar',
+      'cancel': 'Cancelar',
+      'skip': 'Omitir',
+      'next': 'Continuar',
+      'getStarted': 'Empezar',
+      'ob1Eyebrow': '01 / PUENTE DIRECTO',
+      'ob1Title': 'Puente inalámbrico entre\niPhone y PC.',
+      'ob1Body': 'Transfiere fotos, vídeos 4K y documentos por Wi-Fi local sin pérdida de calidad.',
+      'ob2Eyebrow': '02 / SIN INSTALACIÓN',
+      'ob2Title': 'Nada que instalar\nen tu ordenador.',
+      'ob2Body': 'Abre la dirección en cualquier navegador de Windows o escanea el QR y arrastra archivos.',
+      'ob3Eyebrow': '03 / FOTOS Y PORTAPAPELES',
+      'ob3Title': 'Fotos y portapapeles\nal instante.',
+      'ob3Body': 'Envía desde Fotos o Cámara y sincroniza enlaces entre el móvil y el PC.',
+      'ob4Eyebrow': '04 / PRIVACIDAD',
+      'ob4Title': 'Sin nube ni cuentas.\n100 % red local.',
+      'ob4Body': 'Tus archivos nunca salen de tu Wi-Fi. Activa un PIN de 6 dígitos cuando quieras.',
+    },
+    'fr': {
+      'navTransfer': 'Transfert',
+      'navClipboard': 'Presse-papiers',
+      'navSettings': 'Réglages',
+      'serverReady': 'Connecté',
+      'serverStopped': 'Déconnecté',
+      'pcOpenHint': 'Ouvrez cette adresse dans votre navigateur PC',
+      'connectedDevices': 'Connectés',
+      'copyAddress': 'Copier l’adresse',
+      'copied': 'Copié',
+      'showQr': 'Code QR',
+      'qrSubtitle': 'Scannez sur le même Wi-Fi ou saisissez l’adresse.',
+      'close': 'Fermer',
+      'sendFiles': 'Envoyer',
+      'sendClipboard': 'Presse-papiers',
+      'startBridge': 'Démarrer',
+      'stopBridge': 'Arrêter',
+      'laptopTapTitle': 'Envoyer vers l’ordinateur',
+      'laptopTapSub': 'Touchez l’écran pour choisir photos ou documents',
+      'attachTitle': 'Que souhaitez-vous envoyer ?',
+      'attachPhotos': 'Photos et vidéos',
+      'attachPhotosSub': 'Choisir depuis Photos en qualité originale',
+      'attachCamera': 'Appareil photo',
+      'attachCameraSub': 'Prendre une photo et l’envoyer au PC',
+      'attachDocuments': 'Documents et fichiers',
+      'attachDocumentsSub': 'PDF, Word, ZIP et tout fichier',
+      'saveToGallery': 'Enregistrer dans Photos',
+      'saveToGallerySub': 'Enregistrer directement dans la photothèque',
+      'savedToGallery': 'Enregistré dans Photos',
+      'saveToGalleryFailed': 'Impossible d’enregistrer',
+      'shareOrSaveFiles': 'Partager / Enregistrer',
+      'shareOrSaveFilesSub': 'Enregistrer dans Fichiers ou ouvrir ailleurs',
+      'sharedFiles': 'Fichiers partagés',
+      'noFilesTitle': 'Aucun transfert',
+      'noFilesSub': 'Choisissez des fichiers ici ou glissez-les sur PC.',
+      'outgoing': 'Appareil → PC',
+      'incoming': 'PC → Appareil',
+      'saveOrShare': 'Enregistrer / Partager',
+      'openPortlineFolder': 'Ouvrir le dossier Portline',
+      'openPortlineFolderSub': 'Voir les fichiers dans l’app Fichiers',
+      'reconnect': 'Actualiser la connexion',
+      'savedFolderHint': 'Fichiers › Portline',
+      'fileNotFound': 'Fichier introuvable',
+      'clipboardEmptyToast': 'Le presse-papiers est vide',
+      'clipboardHeader': 'Presse-papiers en direct',
+      'clipboardHint': 'Saisissez ou collez un texte ou lien vers le PC...',
+      'pasteFromClipboard': 'Coller',
+      'dismissKeyboard': 'OK',
+      'copy': 'Copier',
+      'send': 'Envoyer',
+      'clipboardEmpty': 'Le presse-papiers est vide.',
+      'clear': 'Effacer',
+      'sourceDevice': 'Cet appareil',
+      'sourceBrowser': 'Navigateur PC',
+      'sectionDevice': 'APPAREIL ET RÉSEAU',
+      'deviceName': 'Nom de l’appareil',
+      'portNumber': 'Port local',
+      'localIpLabel': 'Adresse IP locale',
+      'sectionSecurity': 'SÉCURITÉ',
+      'pinProtection': 'Code PIN de session',
+      'pinProtectionSub': 'Exiger un code à 6 chiffres sur PC',
+      'activePin': 'PIN actif',
+      'regeneratePin': 'Nouveau',
+      'localOnlyLabel': 'Cloud',
+      'localOnlyValue': 'Désactivé (Wi-Fi local)',
+      'sectionMedia': 'MÉDIAS ET FORMAT',
+      'heicConvert': 'Convertir HEIC → JPG',
+      'heicConvertSub': 'Prépare les photos en JPG pour Windows',
+      'preserveExif': 'Qualité originale & EXIF',
+      'preserveExifSub': 'Conserve la résolution et les métadonnées',
+      'autoSave': 'Enregistrement auto',
+      'autoSaveSub': 'Enregistre les fichiers dans Portline',
+      'sectionApp': 'APPARENCE',
+      'theme': 'Thème',
+      'themeLight': 'Clair',
+      'themeDark': 'Sombre',
+      'themeSystem': 'Auto',
+      'language': 'Langue',
+      'keepAwake': 'Garder l’écran allumé',
+      'sectionMaintenance': 'MAINTENANCE',
+      'replayIntro': 'Revoir l’introduction',
+      'clearHistory': 'Effacer l’historique',
+      'historyCleared': 'Historique effacé',
+      'version': 'Version',
+      'save': 'Enregistrer',
+      'cancel': 'Annuler',
+      'skip': 'Passer',
+      'next': 'Continuer',
+      'getStarted': 'Commencer',
+      'ob1Eyebrow': '01 / PONT DIRECT',
+      'ob1Title': 'Pont sans fil entre\niPhone et PC.',
+      'ob1Body': 'Transférez photos, vidéos 4K et documents en Wi-Fi local sans compression.',
+      'ob2Eyebrow': '02 / ZÉRO INSTALLATION',
+      'ob2Title': 'Rien à installer\nsur votre ordinateur.',
+      'ob2Body': 'Ouvrez l’adresse dans un navigateur Windows ou scannez le QR code.',
+      'ob3Eyebrow': '03 / PHOTOS & PRESSE-PAPIERS',
+      'ob3Title': 'Photos et presse-papiers\nen direct.',
+      'ob3Body': 'Envoyez depuis Photos ou l’appareil photo et partagez vos liens instantanément.',
+      'ob4Eyebrow': '04 / CONFIDENTIALITÉ',
+      'ob4Title': 'Sans cloud ni compte.\n100 % réseau local.',
+      'ob4Body': 'Vos fichiers restent sur votre Wi-Fi. Activez un code PIN à 6 chiffres à tout moment.',
+    },
+    'it': {
+      'navTransfer': 'Trasferisci',
+      'navClipboard': 'Appunti',
+      'navSettings': 'Impostazioni',
+      'serverReady': 'Connesso',
+      'serverStopped': 'Disconnesso',
+      'pcOpenHint': 'Apri questo indirizzo nel browser del PC',
+      'connectedDevices': 'Connessi',
+      'copyAddress': 'Copia indirizzo',
+      'copied': 'Copiato',
+      'showQr': 'Codice QR',
+      'qrSubtitle': 'Scansiona sullo stesso Wi-Fi o digita l’indirizzo.',
+      'close': 'Chiudi',
+      'sendFiles': 'Invia',
+      'sendClipboard': 'Invia appunti',
+      'startBridge': 'Avvia',
+      'stopBridge': 'Ferma',
+      'laptopTapTitle': 'Invia al computer',
+      'laptopTapSub': 'Tocca lo schermo per scegliere foto o documenti',
+      'attachTitle': 'Cosa vuoi inviare?',
+      'attachPhotos': 'Foto e video',
+      'attachPhotosSub': 'Scegli da Foto in qualità originale',
+      'attachCamera': 'Fotocamera',
+      'attachCameraSub': 'Scatta una foto e inviala al PC',
+      'attachDocuments': 'Documenti e file',
+      'attachDocumentsSub': 'PDF, Word, ZIP e qualsiasi file',
+      'saveToGallery': 'Salva in Foto',
+      'saveToGallerySub': 'Salva direttamente nella libreria Foto',
+      'savedToGallery': 'Salvato in Foto',
+      'saveToGalleryFailed': 'Impossibile salvare',
+      'shareOrSaveFiles': 'Condividi / Salva in File',
+      'shareOrSaveFilesSub': 'Salva in File o apri in un’altra app',
+      'sharedFiles': 'File condivisi',
+      'noFilesTitle': 'Nessun trasferimento',
+      'noFilesSub': 'Scegli file qui o trascinali nel browser del PC.',
+      'outgoing': 'Dispositivo → PC',
+      'incoming': 'PC → Dispositivo',
+      'saveOrShare': 'Salva / Condividi',
+      'openPortlineFolder': 'Apri cartella Portline',
+      'openPortlineFolderSub': 'Visualizza i file salvati nell’app File',
+      'reconnect': 'Aggiorna connessione',
+      'savedFolderHint': 'File › Portline',
+      'fileNotFound': 'File non trovato',
+      'clipboardEmptyToast': 'Gli appunti sono vuoti',
+      'clipboardHeader': 'Appunti in diretta',
+      'clipboardHint': 'Scrivi o incolla testo o un link per il PC...',
+      'pasteFromClipboard': 'Incolla',
+      'dismissKeyboard': 'Fine',
+      'copy': 'Copia',
+      'send': 'Invia',
+      'clipboardEmpty': 'Gli appunti sono vuoti.',
+      'clear': 'Cancella',
+      'sourceDevice': 'Questo dispositivo',
+      'sourceBrowser': 'Browser PC',
+      'sectionDevice': 'DISPOSITIVO E RETE',
+      'deviceName': 'Nome dispositivo',
+      'portNumber': 'Porta locale',
+      'localIpLabel': 'Indirizzo IP locale',
+      'sectionSecurity': 'SICUREZZA',
+      'pinProtection': 'PIN di sessione',
+      'pinProtectionSub': 'Richiedi codice a 6 cifre sul PC',
+      'activePin': 'PIN attivo',
+      'regeneratePin': 'Rinnova',
+      'localOnlyLabel': 'Cloud',
+      'localOnlyValue': 'Disattivo (Solo Wi-Fi)',
+      'sectionMedia': 'MEDIA E FORMATO',
+      'heicConvert': 'Converti HEIC → JPG',
+      'heicConvertSub': 'Prepara le foto in JPG per Windows',
+      'preserveExif': 'Qualità originale & EXIF',
+      'preserveExifSub': 'Mantiene risoluzione e metadati intatti',
+      'autoSave': 'Salvataggio automatico',
+      'autoSaveSub': 'Salva i file nella cartella Portline',
+      'sectionApp': 'ASPETTO',
+      'theme': 'Tema',
+      'themeLight': 'Chiaro',
+      'themeDark': 'Scuro',
+      'themeSystem': 'Auto',
+      'language': 'Lingua',
+      'keepAwake': 'Mantieni schermo attivo',
+      'sectionMaintenance': 'MANUTENZIONE',
+      'replayIntro': 'Rivedi introduzione',
+      'clearHistory': 'Cancella cronologia',
+      'historyCleared': 'Cronologia cancellata',
+      'version': 'Versione',
+      'save': 'Salva',
+      'cancel': 'Annulla',
+      'skip': 'Salta',
+      'next': 'Continua',
+      'getStarted': 'Inizia',
+      'ob1Eyebrow': '01 / PONTE DIRETTO',
+      'ob1Title': 'Ponte wireless tra\niPhone e PC.',
+      'ob1Body': 'Trasferisci foto, video 4K e documenti via Wi-Fi locale senza compressione.',
+      'ob2Eyebrow': '02 / ZERO INSTALLAZIONI',
+      'ob2Title': 'Nulla da installare\nsul computer.',
+      'ob2Body': 'Apri l’indirizzo nel browser Windows o scansiona il QR code.',
+      'ob3Eyebrow': '03 / FOTO E APPUNTI',
+      'ob3Title': 'Foto e appunti\nin un tocco.',
+      'ob3Body': 'Invia da Foto o Fotocamera e condividi link tra telefono e PC all’istante.',
+      'ob4Eyebrow': '04 / PRIVACY',
+      'ob4Title': 'Nessun cloud o account.\n100% rete locale.',
+      'ob4Body': 'I tuoi file non lasciano mai il Wi-Fi. Attiva un PIN a 6 cifre in Impostazioni.',
+    },
+    'pt': {
+      'navTransfer': 'Transferir',
+      'navClipboard': 'Área de transf.',
+      'navSettings': 'Ajustes',
+      'serverReady': 'Conectado',
+      'serverStopped': 'Desconectado',
+      'pcOpenHint': 'Abra este endereço no navegador do PC',
+      'connectedDevices': 'Conectados',
+      'copyAddress': 'Copiar endereço',
+      'copied': 'Copiado',
+      'showQr': 'Código QR',
+      'qrSubtitle': 'Escaneie no mesmo Wi-Fi ou digite o endereço.',
+      'close': 'Fechar',
+      'sendFiles': 'Enviar',
+      'sendClipboard': 'Enviar texto',
+      'startBridge': 'Iniciar',
+      'stopBridge': 'Parar',
+      'laptopTapTitle': 'Enviar para o computador',
+      'laptopTapSub': 'Toque na tela para escolher fotos ou documentos',
+      'attachTitle': 'O que deseja enviar?',
+      'attachPhotos': 'Fotos e vídeos',
+      'attachPhotosSub': 'Escolher de Fotos em qualidade original',
+      'attachCamera': 'Câmera',
+      'attachCameraSub': 'Tirar foto e enviar para o PC',
+      'attachDocuments': 'Documentos e arquivos',
+      'attachDocumentsSub': 'PDF, Word, ZIP e qualquer arquivo',
+      'saveToGallery': 'Salvar em Fotos',
+      'saveToGallerySub': 'Salvar diretamente na galeria do iPhone',
+      'savedToGallery': 'Salvo em Fotos',
+      'saveToGalleryFailed': 'Erro ao salvar',
+      'shareOrSaveFiles': 'Compartilhar / Salvar',
+      'shareOrSaveFilesSub': 'Salvar em Arquivos ou abrir em outro app',
+      'sharedFiles': 'Arquivos compartilhados',
+      'noFilesTitle': 'Nenhuma transferência',
+      'noFilesSub': 'Escolha arquivos aqui ou arraste no navegador do PC.',
+      'outgoing': 'Dispositivo → PC',
+      'incoming': 'PC → Dispositivo',
+      'saveOrShare': 'Salvar / Compartilhar',
+      'openPortlineFolder': 'Abrir pasta Portline',
+      'openPortlineFolderSub': 'Ver arquivos salvos no app Arquivos',
+      'reconnect': 'Atualizar conexão',
+      'savedFolderHint': 'Arquivos › Portline',
+      'fileNotFound': 'Arquivo não encontrado',
+      'clipboardEmptyToast': 'Área de transferência vazia',
+      'clipboardHeader': 'Área de transferência',
+      'clipboardHint': 'Digite ou cole um texto ou link para o PC...',
+      'pasteFromClipboard': 'Colar',
+      'dismissKeyboard': 'OK',
+      'copy': 'Copiar',
+      'send': 'Enviar',
+      'clipboardEmpty': 'Área de transferência vazia.',
+      'clear': 'Limpar',
+      'sourceDevice': 'Este dispositivo',
+      'sourceBrowser': 'Navegador PC',
+      'sectionDevice': 'DISPOSITIVO E REDE',
+      'deviceName': 'Nome do dispositivo',
+      'portNumber': 'Porta local',
+      'localIpLabel': 'Endereço IP local',
+      'sectionSecurity': 'SEGURANÇA',
+      'pinProtection': 'PIN da sessão',
+      'pinProtectionSub': 'Exigir código de 6 dígitos no navegador',
+      'activePin': 'PIN ativo',
+      'regeneratePin': 'Gerar',
+      'localOnlyLabel': 'Nuvem',
+      'localOnlyValue': 'Desligado (Só Wi-Fi)',
+      'sectionMedia': 'MÍDIA E FORMATO',
+      'heicConvert': 'Converter HEIC → JPG',
+      'heicConvertSub': 'Prepara fotos como JPG para Windows',
+      'preserveExif': 'Qualidade original & EXIF',
+      'preserveExifSub': 'Mantém resolução e metadados intactos',
+      'autoSave': 'Salvar automaticamente',
+      'autoSaveSub': 'Salva arquivos na pasta Portline',
+      'sectionApp': 'APARÊNCIA',
+      'theme': 'Tema',
+      'themeLight': 'Claro',
+      'themeDark': 'Escuro',
+      'themeSystem': 'Auto',
+      'language': 'Idioma',
+      'keepAwake': 'Manter tela ligada',
+      'sectionMaintenance': 'MANUTENÇÃO',
+      'replayIntro': 'Ver introdução',
+      'clearHistory': 'Limpar histórico',
+      'historyCleared': 'Histórico limpo',
+      'version': 'Versão',
+      'save': 'Salvar',
+      'cancel': 'Cancelar',
+      'skip': 'Pular',
+      'next': 'Continuar',
+      'getStarted': 'Começar',
+      'ob1Eyebrow': '01 / PONTE DIRETA',
+      'ob1Title': 'Ponte sem fio entre\niPhone e PC.',
+      'ob1Body': 'Transfira fotos, vídeos 4K e documentos pelo Wi-Fi local sem compressão.',
+      'ob2Eyebrow': '02 / ZERO INSTALAÇÃO',
+      'ob2Title': 'Nada para instalar\nno computador.',
+      'ob2Body': 'Abra o endereço no navegador do Windows ou escaneie o QR code.',
+      'ob3Eyebrow': '03 / FOTOS E TEXTO',
+      'ob3Title': 'Fotos e texto\nem um toque.',
+      'ob3Body': 'Envie de Fotos ou Câmera e compartilhe links entre celular e PC.',
+      'ob4Eyebrow': '04 / PRIVACIDADE',
+      'ob4Title': 'Sem nuvem nem conta.\n100% rede local.',
+      'ob4Body': 'Seus arquivos nunca saem do Wi-Fi. Ative o PIN de 6 dígitos nos Ajustes.',
+    },
+    'ru': {
+      'navTransfer': 'Передача',
+      'navClipboard': 'Буфер',
+      'navSettings': 'Настройки',
+      'serverReady': 'Подключено',
+      'serverStopped': 'Отключено',
+      'pcOpenHint': 'Откройте этот адрес в браузере ПК',
+      'connectedDevices': 'Подкл.',
+      'copyAddress': 'Копировать адрес',
+      'copied': 'Скопировано',
+      'showQr': 'QR-код',
+      'qrSubtitle': 'Отсканируйте в одной сети Wi-Fi или введите адрес.',
+      'close': 'Закрыть',
+      'sendFiles': 'Отправить',
+      'sendClipboard': 'Отправить буфер',
+      'startBridge': 'Запуск',
+      'stopBridge': 'Стоп',
+      'laptopTapTitle': 'Отправить на ПК',
+      'laptopTapSub': 'Нажмите на экран, чтобы выбрать фото или файлы',
+      'attachTitle': 'Что отправить?',
+      'attachPhotos': 'Фото и видео',
+      'attachPhotosSub': 'Выбрать из Фото в оригинальном качестве',
+      'attachCamera': 'Камера',
+      'attachCameraSub': 'Сделать фото и отправить на ПК',
+      'attachDocuments': 'Документы и файлы',
+      'attachDocumentsSub': 'PDF, Word, ZIP и любые файлы',
+      'saveToGallery': 'Сохранить в Фото',
+      'saveToGallerySub': 'Сохранить напрямую в галерею iPhone',
+      'savedToGallery': 'Сохранено в Фото',
+      'saveToGalleryFailed': 'Не удалось сохранить',
+      'shareOrSaveFiles': 'Поделиться / В Файлы',
+      'shareOrSaveFilesSub': 'Сохранить в Файлы или открыть в приложении',
+      'sharedFiles': 'Файлы',
+      'noFilesTitle': 'Пока нет передач',
+      'noFilesSub': 'Выберите файлы здесь или перетащите в браузер ПК.',
+      'outgoing': 'Устройство → ПК',
+      'incoming': 'ПК → Устройство',
+      'saveOrShare': 'Сохранить / Поделиться',
+      'openPortlineFolder': 'Открыть папку Portline',
+      'openPortlineFolderSub': 'Показать файлы в приложении «Файлы»',
+      'reconnect': 'Обновить подключение',
+      'savedFolderHint': 'Файлы › Portline',
+      'fileNotFound': 'Файл не найден',
+      'clipboardEmptyToast': 'Буфер обмена пуст',
+      'clipboardHeader': 'Живой буфер',
+      'clipboardHint': 'Введите или вставьте текст или ссылку для ПК...',
+      'pasteFromClipboard': 'Вставить',
+      'dismissKeyboard': 'Готово',
+      'copy': 'Копировать',
+      'send': 'Отправить',
+      'clipboardEmpty': 'Буфер обмена пуст.',
+      'clear': 'Очистить',
+      'sourceDevice': 'Это устройство',
+      'sourceBrowser': 'Браузер ПК',
+      'sectionDevice': 'УСТРОЙСТВО И СЕТЬ',
+      'deviceName': 'Имя устройства',
+      'portNumber': 'Локальный порт',
+      'localIpLabel': 'Локальный IP-адрес',
+      'sectionSecurity': 'БЕЗОПАСНОСТЬ',
+      'pinProtection': 'PIN-код сессии',
+      'pinProtectionSub': 'Запрашивать 6-значный код в браузере ПК',
+      'activePin': 'Активный PIN',
+      'regeneratePin': 'Обновить',
+      'localOnlyLabel': 'Облако',
+      'localOnlyValue': 'Выкл. (Только Wi-Fi)',
+      'sectionMedia': 'МЕДИА И ФОРМАТ',
+      'heicConvert': 'Конвертировать HEIC → JPG',
+      'heicConvertSub': 'Готовит фото в JPG для Windows',
+      'preserveExif': 'Оригинал и EXIF',
+      'preserveExifSub': 'Сохраняет качество и метаданные',
+      'autoSave': 'Автосохранение',
+      'autoSaveSub': 'Сохраняет файлы в папку Portline',
+      'sectionApp': 'ОФОРМЛЕНИЕ',
+      'theme': 'Тема',
+      'themeLight': 'Светлая',
+      'themeDark': 'Тёмная',
+      'themeSystem': 'Авто',
+      'language': 'Язык',
+      'keepAwake': 'Не выключать экран',
+      'sectionMaintenance': 'ОБСЛУЖИВАНИЕ',
+      'replayIntro': 'Показать обзор',
+      'clearHistory': 'Очистить историю',
+      'historyCleared': 'История очищена',
+      'version': 'Версия',
+      'save': 'Сохранить',
+      'cancel': 'Отмена',
+      'skip': 'Пропустить',
+      'next': 'Далее',
+      'getStarted': 'Начать',
+      'ob1Eyebrow': '01 / ПРЯМОЙ МОСТ',
+      'ob1Title': 'Беспроводной мост между\niPhone и ПК.',
+      'ob1Body': 'Передавайте фото, 4K-видео и документы по локальному Wi-Fi без сжатия.',
+      'ob2Eyebrow': '02 / БЕЗ УСТАНОВКИ',
+      'ob2Title': 'Ничего не нужно ставить\nна компьютер.',
+      'ob2Body': 'Откройте адрес в браузере Windows или отсканируйте QR-код.',
+      'ob3Eyebrow': '03 / ФОТО И БУФЕР',
+      'ob3Title': 'Фото и живой буфер\nв одно касание.',
+      'ob3Body': 'Отправляйте из Фото или Камеры и мгновенно делитесь ссылками.',
+      'ob4Eyebrow': '04 / ПРИВАТНОСТЬ',
+      'ob4Title': 'Без облака и аккаунта.\n100% локальная сеть.',
+      'ob4Body': 'Файлы не покидают ваш Wi-Fi. При желании включите 6-значный PIN.',
+    },
+    'ar': {
+      'navTransfer': 'نقل',
+      'navClipboard': 'الحافظة',
+      'navSettings': 'الإعدادات',
+      'serverReady': 'متصل',
+      'serverStopped': 'غير متصل',
+      'pcOpenHint': 'افتح هذا العنوان في متصفح الكمبيوتر',
+      'connectedDevices': 'متصل',
+      'copyAddress': 'نسخ العنوان',
+      'copied': 'تم النسخ',
+      'showQr': 'رمز QR',
+      'qrSubtitle': 'امسح الرمز على نفس شبكة Wi-Fi أو أدخل العنوان.',
+      'close': 'إغلاق',
+      'sendFiles': 'إرسال',
+      'sendClipboard': 'إرسال الحافظة',
+      'startBridge': 'تشغيل',
+      'stopBridge': 'إيقاف',
+      'laptopTapTitle': 'إرسال إلى الكمبيوتر',
+      'laptopTapSub': 'اضغط على الشاشة لاختيار الصور أو المستندات',
+      'attachTitle': 'ماذا تريد أن ترسل؟',
+      'attachPhotos': 'الصور والفيديو',
+      'attachPhotosSub': 'اختر من الصور بالجودة الأصلية',
+      'attachCamera': 'الكاميرا',
+      'attachCameraSub': 'التقط صورة وأرسلها للكمبيوتر',
+      'attachDocuments': 'المستندات والملفات',
+      'attachDocumentsSub': 'PDF وWord وZIP وأي ملف',
+      'saveToGallery': 'حفظ في الصور',
+      'saveToGallerySub': 'حفظ مباشر في مكتبة صور iPhone',
+      'savedToGallery': 'تم الحفظ في الصور',
+      'saveToGalleryFailed': 'تعذر الحفظ في الصور',
+      'shareOrSaveFiles': 'مشاركة / حفظ في الملفات',
+      'shareOrSaveFilesSub': 'حفظ في الملفات أو الفتح في تطبيق آخر',
+      'sharedFiles': 'الملفات المشتركة',
+      'noFilesTitle': 'لا توجد عمليات نقل بعد',
+      'noFilesSub': 'اختر ملفات هنا أو اسحبها في متصفح الكمبيوتر.',
+      'outgoing': 'الهاتف ← الكمبيوتر',
+      'incoming': 'الكمبيوتر ← الهاتف',
+      'saveOrShare': 'حفظ / مشاركة',
+      'openPortlineFolder': 'فتح مجلد Portline',
+      'openPortlineFolderSub': 'عرض الملفات المحفوظة في تطبيق الملفات',
+      'reconnect': 'تحديث الاتصال',
+      'savedFolderHint': 'الملفات › Portline',
+      'fileNotFound': 'الملف غير موجود',
+      'clipboardEmptyToast': 'الحافظة فارغة',
+      'clipboardHeader': 'الحافظة المباشرة',
+      'clipboardHint': 'اكتب أو الصق نصاً أو رابطاً لإرساله للكمبيوتر...',
+      'pasteFromClipboard': 'لصق',
+      'dismissKeyboard': 'تم',
+      'copy': 'نسخ',
+      'send': 'إرسال',
+      'clipboardEmpty': 'الحافظة فارغة.',
+      'clear': 'مسح',
+      'sourceDevice': 'هذا الجهاز',
+      'sourceBrowser': 'متصفح الكمبيوتر',
+      'sectionDevice': 'الجهاز والشبكة',
+      'deviceName': 'اسم الجهاز',
+      'portNumber': 'المنفذ المحلي',
+      'localIpLabel': 'عنوان IP المحلي',
+      'sectionSecurity': 'الأمان',
+      'pinProtection': 'رمز PIN للجلسة',
+      'pinProtectionSub': 'طلب رمز من 6 أرقام في المتصفح',
+      'activePin': 'الرمز النشط',
+      'regeneratePin': 'تحديث',
+      'localOnlyLabel': 'التخزين السحابي',
+      'localOnlyValue': 'متوقف (Wi-Fi محلي فقط)',
+      'sectionMedia': 'الوسائط والتنسيق',
+      'heicConvert': 'تحويل HEIC → JPG',
+      'heicConvertSub': 'تجهيز الصور بصيغة JPG لويندوز',
+      'preserveExif': 'الجودة الأصلية وEXIF',
+      'preserveExifSub': 'الحفاظ على الدقة الكاملة والبيانات',
+      'autoSave': 'حفظ تلقائي للوارد',
+      'autoSaveSub': 'حفظ الملفات الواردة في مجلد Portline',
+      'sectionApp': 'المظهر والسلوك',
+      'theme': 'المظهر',
+      'themeLight': 'فاتح',
+      'themeDark': 'داكن',
+      'themeSystem': 'تلقائي',
+      'language': 'اللغة',
+      'keepAwake': 'إبقاء الشاشة نشطة',
+      'sectionMaintenance': 'الصيانة والمعلومات',
+      'replayIntro': 'عرض المقدمة مجدداً',
+      'clearHistory': 'مسح السجل',
+      'historyCleared': 'تم مسح السجل',
+      'version': 'الإصدار',
+      'save': 'حفظ',
+      'cancel': 'إلغاء',
+      'skip': 'تخطي',
+      'next': 'التالي',
+      'getStarted': 'ابدأ',
+      'ob1Eyebrow': '01 / جسر مباشر',
+      'ob1Title': 'جسر لاسلكي بين\niPhone والكمبيوتر.',
+      'ob1Body': 'انقل الصور وفيديو 4K والمستندات عبر شبكة Wi-Fi المحلية دون أي فقدان للجودة.',
+      'ob2Eyebrow': '02 / بدون تثبيت',
+      'ob2Title': 'لا حاجة لتثبيت أي\nبرنامج على الكمبيوتر.',
+      'ob2Body': 'افتح العنوان المحلي في متصفح ويندوز أو امسح رمز QR واسحب الملفات مباشرة.',
+      'ob3Eyebrow': '03 / الصور والحافظة',
+      'ob3Title': 'الصور والحافظة\nبلمسة واحدة.',
+      'ob3Body': 'أرسل مباشرة من الصور أو الكاميرا وشارك الروابط فوراً بين الهاتف والكمبيوتر.',
+      'ob4Eyebrow': '04 / الخصوصية أولاً',
+      'ob4Title': 'بلا سحابة أو حساب.\nشبكة محلية 100%.',
+      'ob4Body': 'ملفاتك لا تغادر شبكتك أبداً. يمكنك تفعيل رمز PIN من 6 أرقام من الإعدادات.',
+    },
+  };
 }

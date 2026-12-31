@@ -59,6 +59,11 @@ class _PortlineAppState extends State<PortlineApp> with WidgetsBindingObserver {
           theme: PortlineTheme.build(Brightness.light),
           darkTheme: PortlineTheme.build(Brightness.dark),
           themeMode: _viewModel.themeMode,
+          builder: (context, child) => Directionality(
+            textDirection:
+                strings.isRtl ? TextDirection.rtl : TextDirection.ltr,
+            child: child ?? const SizedBox.shrink(),
+          ),
           home: _viewModel.showOnboarding
               ? OnboardingView(
                   strings: strings,

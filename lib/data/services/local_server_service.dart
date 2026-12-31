@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../domain/models/app_settings.dart';
 import '../../domain/models/clipboard_entry.dart';
 import '../../domain/models/transfer_item.dart';
+import '../../ui/core/l10n/app_strings.dart';
 import 'web_companion_html.dart';
 
 typedef ServerStateCallback = void Function();
@@ -188,7 +189,7 @@ class LocalServerService {
     final stamp =
         '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
     final ext = p.extension(rawName).toLowerCase();
-    final prefix = mime.startsWith('video/') ? 'Video' : 'Foto';
+    final prefix = mime.startsWith('video/') ? 'Video' : 'Photo';
     return '${prefix}_$stamp${ext.isNotEmpty ? ext : '.jpg'}';
   }
 
@@ -244,7 +245,8 @@ class LocalServerService {
           buildWebCompanionHtml(
             deviceName: _settings.deviceName,
             pinRequired: _settings.pinEnabled,
-            languageCode: _settings.languageCode,
+            languageCode:
+                AppStrings.resolveLanguageCode(_settings.languageCode),
           ),
         );
         await req.response.close();
@@ -272,7 +274,7 @@ class LocalServerService {
         await _sendJson(req, {
           'deviceName': _settings.deviceName,
           'pinRequired': _settings.pinEnabled,
-          'lang': _settings.languageCode,
+          'lang': AppStrings.resolveLanguageCode(_settings.languageCode),
           'version': '1.0.0',
         });
         return;
@@ -354,7 +356,7 @@ class LocalServerService {
       }
 
       if (path == '/api/upload' && req.method == 'POST') {
-        final encodedName = req.headers.value('X-File-Name') ?? 'dosya';
+        final encodedName = req.headers.value('X-File-Name') ?? 'file';
         final rawName = Uri.decodeComponent(encodedName);
         final safeName = p.basename(rawName).replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
 
@@ -430,7 +432,7 @@ class LocalServerService {
 
   String _encodedState() {
     return jsonEncode({
-      'lang': _settings.languageCode,
+      'lang': AppStrings.resolveLanguageCode(_settings.languageCode),
       'deviceName': _settings.deviceName,
       'files': _files.map((e) => e.toJson()).toList(),
       'clipboard': _clipboard.map((e) => e.toJson()).toList(),

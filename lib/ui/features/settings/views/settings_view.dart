@@ -207,21 +207,21 @@ class SettingsView extends StatelessWidget {
                         ThemePreference.light: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
-                            strings.isTr ? 'Açık' : 'Light',
+                            strings.themeLight,
                             style: TextStyle(fontSize: 12, color: c.ink),
                           ),
                         ),
                         ThemePreference.dark: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
-                            strings.isTr ? 'Koyu' : 'Dark',
+                            strings.themeDark,
                             style: TextStyle(fontSize: 12, color: c.ink),
                           ),
                         ),
                         ThemePreference.system: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
-                            strings.isTr ? 'Sistem' : 'Auto',
+                            strings.themeSystem,
                             style: TextStyle(fontSize: 12, color: c.ink),
                           ),
                         ),
@@ -238,45 +238,10 @@ class SettingsView extends StatelessWidget {
                 ),
               ),
               _Hairline(color: c.border),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Row(
-                  children: [
-                    Text(
-                      strings.language,
-                      style: TextStyle(fontSize: 14, color: c.ink),
-                    ),
-                    const Spacer(),
-                    CupertinoSlidingSegmentedControl<String>(
-                      groupValue: st.languageCode,
-                      backgroundColor: c.surfaceAlt,
-                      thumbColor: c.surface,
-                      children: {
-                        'tr': Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            'Türkçe',
-                            style: TextStyle(fontSize: 12, color: c.ink),
-                          ),
-                        ),
-                        'en': Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            'English',
-                            style: TextStyle(fontSize: 12, color: c.ink),
-                          ),
-                        ),
-                      },
-                      onValueChanged: (code) {
-                        if (code != null) {
-                          viewModel.updateSettings(
-                            st.copyWith(languageCode: code),
-                          );
-                        }
-                      },
-                    ),
-                  ],
-                ),
+              _ValueRow(
+                label: strings.language,
+                value: AppStrings.displayNameFor(st.languageCode),
+                onTap: () => _showLanguagePicker(context, st),
               ),
               _Hairline(color: c.border),
               _SwitchRow(
@@ -299,7 +264,7 @@ class SettingsView extends StatelessWidget {
           child: Column(
             children: [
               _ValueRow(
-                label: strings.isTr ? 'Tanıtımı Tekrar Gör' : 'Replay Intro',
+                label: strings.replayIntro,
                 value: '',
                 onTap: viewModel.replayOnboarding,
               ),
@@ -343,6 +308,92 @@ class SettingsView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  void _showLanguagePicker(BuildContext context, AppSettings st) {
+    final c = context.colors;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: c.surface,
+      isScrollControlled: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: c.border),
+      ),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(top: 12, bottom: 12),
+                decoration: BoxDecoration(
+                  color: c.border,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Row(
+                  children: [
+                    Text(
+                      strings.language,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: c.border),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: AppStrings.languages.length,
+                  separatorBuilder: (_, __) =>
+                      Divider(height: 1, indent: 20, color: c.border),
+                  itemBuilder: (context, idx) {
+                    final opt = AppStrings.languages[idx];
+                    final selected = st.languageCode == opt.code;
+                    return ListTile(
+                      title: Text(
+                        opt.nativeName,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w400,
+                          color: selected ? c.accent : c.ink,
+                        ),
+                      ),
+                      trailing: selected
+                          ? Icon(
+                              CupertinoIcons.checkmark,
+                              size: 18,
+                              color: c.accent,
+                            )
+                          : null,
+                      onTap: () {
+                        viewModel.updateSettings(
+                          st.copyWith(languageCode: opt.code),
+                        );
+                        Navigator.of(ctx).pop();
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

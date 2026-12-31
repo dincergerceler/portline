@@ -2,7 +2,7 @@ enum ThemePreference { system, light, dark }
 
 class AppSettings {
   const AppSettings({
-    this.deviceName = 'Portline Cihazı',
+    this.deviceName = 'iPhone — Portline',
     this.port = 8420,
     this.pinEnabled = false,
     this.pinCode = '482910',
@@ -11,7 +11,7 @@ class AppSettings {
     this.autoSaveReceived = true,
     this.keepScreenAwake = true,
     this.themePreference = ThemePreference.light,
-    this.languageCode = 'tr',
+    this.languageCode = 'system',
   });
 
   final String deviceName;

@@ -204,11 +204,7 @@ class TransferView extends StatelessWidget {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        ok
-                            ? strings.copied
-                            : (strings.isTr
-                                ? 'Cihaz panosu boş'
-                                : 'Device clipboard is empty'),
+                        ok ? strings.copied : strings.clipboardEmptyToast,
                       ),
                       duration: const Duration(seconds: 1),
                     ),
@@ -423,9 +419,7 @@ class TransferView extends StatelessWidget {
                 _AttachOptionTile(
                   icon: CupertinoIcons.arrow_down_to_line,
                   title: strings.saveToGallery,
-                  subtitle: strings.isTr
-                      ? 'Doğrudan iPhone Fotoğraflar uygulamasına kaydet'
-                      : 'Save directly to iPhone Photos library',
+                  subtitle: strings.saveToGallerySub,
                   accent: true,
                   onTap: () async {
                     Navigator.of(ctx).pop();
@@ -448,9 +442,7 @@ class TransferView extends StatelessWidget {
               _AttachOptionTile(
                 icon: CupertinoIcons.share,
                 title: strings.shareOrSaveFiles,
-                subtitle: strings.isTr
-                    ? 'Dosyalara kaydet veya başka uygulamada aç'
-                    : 'Save to Files or open in another app',
+                subtitle: strings.shareOrSaveFilesSub,
                 accent: !isMedia,
                 onTap: () async {
                   Navigator.of(ctx).pop();
