@@ -25,6 +25,7 @@ class LocalServerService {
   Uint8List? _appIconBytes;
   String _localIp = '127.0.0.1';
   int _activePort = 8420;
+  bool _isHotspotMode = false;
   String? _lastError;
   bool _isRebinding = false;
   ServerStateCallback? onStateChanged;
@@ -36,6 +37,7 @@ class LocalServerService {
   bool get isRunning => _server != null;
   String get localIp => _localIp;
   int get activePort => _activePort;
+  bool get isHotspotMode => _isHotspotMode;
   String get serverUrl => 'http://$_localIp:$_activePort';
   int get connectedClients => _sockets.length;
   String? get lastError => _lastError;
@@ -66,29 +68,39 @@ class LocalServerService {
   }
 
   Future<String> resolveLocalIp() async {
+    _isHotspotMode = false;
     try {
       final interfaces = await NetworkInterface.list(
         type: InternetAddressType.IPv4,
         includeLoopback: false,
       );
       String? wifiEn0;
+      String? hotspotBridge;
       String? preferred;
       String? fallback;
       for (final iface in interfaces) {
         final name = iface.name.toLowerCase();
-        final isVirtual = name.contains('virtual') ||
-            name.contains('vmware') ||
-            name.contains('vethernet') ||
-            name.contains('docker') ||
-            name.contains('wsl') ||
-            name.startsWith('utun') ||
-            name.startsWith('pdp_ip') ||
-            name.startsWith('awdl') ||
-            name.startsWith('llw');
+        final isHotspotIface = name.startsWith('bridge') ||
+            name.startsWith('ap') ||
+            name.contains('hotspot');
+        final isVirtual = !isHotspotIface &&
+            (name.contains('virtual') ||
+                name.contains('vmware') ||
+                name.contains('vethernet') ||
+                name.contains('docker') ||
+                name.contains('wsl') ||
+                name.startsWith('utun') ||
+                name.startsWith('pdp_ip') ||
+                name.startsWith('awdl') ||
+                name.startsWith('llw'));
         for (final addr in iface.addresses) {
           final ip = addr.address;
           if (ip.startsWith('169.254.')) continue;
-          if (name == 'en0' || name == 'wlan0' || name.contains('wi-fi')) {
+          if (isHotspotIface || ip == '172.20.10.1') {
+            hotspotBridge ??= ip;
+          } else if (name == 'en0' ||
+              name == 'wlan0' ||
+              name.contains('wi-fi')) {
             wifiEn0 ??= ip;
           } else if (!isVirtual &&
               (ip.startsWith('192.168.') || ip.startsWith('10.'))) {
@@ -98,7 +110,15 @@ class LocalServerService {
           }
         }
       }
-      return wifiEn0 ?? preferred ?? fallback ?? '127.0.0.1';
+      if (wifiEn0 != null) {
+        _isHotspotMode = false;
+        return wifiEn0;
+      }
+      if (hotspotBridge != null) {
+        _isHotspotMode = true;
+        return hotspotBridge;
+      }
+      return preferred ?? fallback ?? '127.0.0.1';
     } catch (_) {
       return '127.0.0.1';
     }

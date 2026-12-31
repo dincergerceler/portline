@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/models/app_settings.dart';
+import 'device_name_service.dart';
 
 class SettingsService {
   static const _kDeviceName = 'portline.device_name';
@@ -39,8 +40,17 @@ class SettingsService {
       await prefs.setString(_kPinCode, pin);
     }
 
+    var savedDeviceName = prefs.getString(_kDeviceName);
+    if (savedDeviceName == null ||
+        savedDeviceName.trim().isEmpty ||
+        savedDeviceName == 'iPhone — Portline' ||
+        savedDeviceName == 'Portline Cihazı') {
+      savedDeviceName = await DeviceNameService.resolveRealDeviceName();
+      await prefs.setString(_kDeviceName, savedDeviceName);
+    }
+
     return AppSettings(
-      deviceName: prefs.getString(_kDeviceName) ?? 'iPhone — Portline',
+      deviceName: savedDeviceName,
       port: prefs.getInt(_kPort) ?? 8420,
       pinEnabled: prefs.getBool(_kPinEnabled) ?? false,
       pinCode: pin,

@@ -41,6 +41,7 @@ class PortlineViewModel extends ChangeNotifier {
   String get serverUrl => _serverService.serverUrl;
   String get localIp => _serverService.localIp;
   int get activePort => _serverService.activePort;
+  bool get isHotspotMode => _serverService.isHotspotMode;
   int get connectedClients => _serverService.connectedClients;
   String? get lastError => _serverService.lastError;
   List<TransferItem> get files => _serverService.files;
