@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/services/local_server_service.dart';
 import '../../../../data/services/settings_service.dart';
@@ -70,6 +71,41 @@ class PortlineViewModel extends ChangeNotifier {
   Future<void> onAppResumed() async {
     if (!_initialized || _userStopped) return;
     await _serverService.rebindPreservingState(_settings);
+  }
+
+  /// Manual 1-tap reconnect / refresh IP on Wi-Fi switch.
+  Future<void> reconnectNow() async {
+    _isBusy = true;
+    _userStopped = false;
+    notifyListeners();
+    try {
+      await _serverService.start(_settings);
+    } finally {
+      _isBusy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Opens the Portline folder directly in the iOS Files app (or Windows Explorer).
+  Future<bool> openReceivedFolder() async {
+    try {
+      final folderPath = await _serverService.getReceivedFolderPath();
+      if (Platform.isIOS) {
+        final uri = Uri.parse('shareddocuments://$folderPath');
+        if (await canLaunchUrl(uri)) {
+          return launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+        final fallback = Uri.parse('shareddocuments://');
+        return launchUrl(fallback, mode: LaunchMode.externalApplication);
+      }
+      if (Platform.isWindows) {
+        await Process.start('explorer.exe', [folderPath]);
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> completeOnboarding() async {

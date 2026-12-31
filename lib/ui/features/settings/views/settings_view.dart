@@ -172,6 +172,12 @@ class SettingsView extends StatelessWidget {
                   st.copyWith(autoSaveReceived: v),
                 ),
               ),
+              _Hairline(color: c.border),
+              _ValueRow(
+                label: strings.openPortlineFolder,
+                value: '',
+                onTap: () => viewModel.openReceivedFolder(),
+              ),
             ],
           ),
         ),

@@ -105,6 +105,12 @@ class TransferView extends StatelessWidget {
                     ),
                     if (running) ...[
                       _MiniIconButton(
+                        icon: CupertinoIcons.refresh,
+                        tooltip: strings.reconnect,
+                        onTap: () => viewModel.reconnectNow(),
+                      ),
+                      const SizedBox(width: 6),
+                      _MiniIconButton(
                         icon: CupertinoIcons.doc_on_doc,
                         tooltip: strings.copyAddress,
                         onTap: () {
@@ -451,6 +457,18 @@ class TransferView extends StatelessWidget {
                   await _shareFileNative(triggerContext, item);
                 },
               ),
+              if (item.direction == TransferDirection.incoming) ...[
+                const SizedBox(height: 10),
+                _AttachOptionTile(
+                  icon: CupertinoIcons.folder,
+                  title: strings.openPortlineFolder,
+                  subtitle: strings.openPortlineFolderSub,
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    await viewModel.openReceivedFolder();
+                  },
+                ),
+              ],
             ],
           ),
         ),

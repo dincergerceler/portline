@@ -61,6 +61,11 @@ class AppStrings {
   String get outgoing => isTr ? 'Cihaz → PC' : 'Device → PC';
   String get incoming => isTr ? 'PC → Cihaz' : 'PC → Device';
   String get saveOrShare => isTr ? 'Kaydet / Paylaş' : 'Save / Share';
+  String get openPortlineFolder =>
+      isTr ? 'Dosyalar’da Portline Klasörünü Aç' : 'Open Portline Folder in Files';
+  String get openPortlineFolderSub =>
+      isTr ? 'Kaydedilen tüm dosyaları Dosyalar uygulamasında gör' : 'View all saved files in the Files app';
+  String get reconnect => isTr ? 'Bağlantıyı Yenile' : 'Refresh Connection';
   String get savedFolderHint =>
       isTr ? 'Dosyalar › Portline klasöründe' : 'Saved in Files › Portline';
   String get fileNotFound =>

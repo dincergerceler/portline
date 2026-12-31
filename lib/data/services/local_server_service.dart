@@ -47,15 +47,21 @@ class LocalServerService {
   }
 
   /// Rebinds the HTTP server cleanly after iOS resumes from background,
-  /// keeping all shared files and clipboard entries intact.
+  /// waiting briefly for iOS Wi-Fi stack wake-up and keeping all history intact.
   Future<void> rebindPreservingState(AppSettings settings) async {
     if (_isRebinding) return;
     _isRebinding = true;
     try {
+      await Future<void>.delayed(const Duration(milliseconds: 450));
       await start(settings);
     } finally {
       _isRebinding = false;
     }
+  }
+
+  Future<String> getReceivedFolderPath() async {
+    final dir = await _receivedDirectory();
+    return dir.path;
   }
 
   Future<String> resolveLocalIp() async {
@@ -64,6 +70,7 @@ class LocalServerService {
         type: InternetAddressType.IPv4,
         includeLoopback: false,
       );
+      String? wifiEn0;
       String? preferred;
       String? fallback;
       for (final iface in interfaces) {
@@ -72,19 +79,25 @@ class LocalServerService {
             name.contains('vmware') ||
             name.contains('vethernet') ||
             name.contains('docker') ||
-            name.contains('wsl');
+            name.contains('wsl') ||
+            name.startsWith('utun') ||
+            name.startsWith('pdp_ip') ||
+            name.startsWith('awdl') ||
+            name.startsWith('llw');
         for (final addr in iface.addresses) {
           final ip = addr.address;
           if (ip.startsWith('169.254.')) continue;
-          if (!isVirtual &&
+          if (name == 'en0' || name == 'wlan0' || name.contains('wi-fi')) {
+            wifiEn0 ??= ip;
+          } else if (!isVirtual &&
               (ip.startsWith('192.168.') || ip.startsWith('10.'))) {
             preferred ??= ip;
-          } else {
+          } else if (!isVirtual) {
             fallback ??= ip;
           }
         }
       }
-      return preferred ?? fallback ?? '127.0.0.1';
+      return wifiEn0 ?? preferred ?? fallback ?? '127.0.0.1';
     } catch (_) {
       return '127.0.0.1';
     }
@@ -97,14 +110,25 @@ class LocalServerService {
 
     _localIp = await resolveLocalIp();
 
-    try {
-      _server = await HttpServer.bind(
-        InternetAddress.anyIPv4,
-        settings.port,
-        shared: true,
-      );
-      _activePort = _server!.port;
-    } catch (_) {
+    // Retry binding the configured port up to 3 times (handles iOS TIME_WAIT
+    // right after returning from background) before falling back to port 0.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        _server = await HttpServer.bind(
+          InternetAddress.anyIPv4,
+          settings.port,
+          shared: true,
+        );
+        _activePort = _server!.port;
+        break;
+      } catch (_) {
+        if (attempt < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        }
+      }
+    }
+
+    if (_server == null) {
       try {
         _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
         _activePort = _server!.port;
@@ -140,8 +164,9 @@ class LocalServerService {
     for (final file in files) {
       if (!await file.exists()) continue;
       final stat = await file.stat();
-      final name = p.basename(file.path);
+      final rawName = p.basename(file.path);
       final mime = lookupMimeType(file.path) ?? 'application/octet-stream';
+      final name = _cleanDisplayName(rawName, mime);
       final item = TransferItem(
         id: '${DateTime.now().microsecondsSinceEpoch}_${_files.length}',
         name: name,
@@ -155,6 +180,16 @@ class LocalServerService {
     }
     _broadcastState();
     onStateChanged?.call();
+  }
+
+  String _cleanDisplayName(String rawName, String mime) {
+    if (!rawName.startsWith('image_picker_')) return rawName;
+    final now = DateTime.now();
+    final stamp =
+        '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
+    final ext = p.extension(rawName).toLowerCase();
+    final prefix = mime.startsWith('video/') ? 'Video' : 'Foto';
+    return '${prefix}_$stamp${ext.isNotEmpty ? ext : '.jpg'}';
   }
 
   void addClipboard(String text, ClipboardSource source) {
@@ -383,13 +418,14 @@ class LocalServerService {
     }
   }
 
+  /// Saves directly to the app's Documents root so iOS Files app shows them
+  /// immediately inside "On My iPhone › Portline" with zero extra subfolder.
   Future<Directory> _receivedDirectory() async {
     final base = await getApplicationDocumentsDirectory();
-    final dir = Directory(p.join(base.path, 'Portline_Gelenler'));
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
+    if (!await base.exists()) {
+      await base.create(recursive: true);
     }
-    return dir;
+    return base;
   }
 
   String _encodedState() {
