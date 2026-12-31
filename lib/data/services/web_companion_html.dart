@@ -15,16 +15,16 @@ String buildWebCompanionHtml({
   <title>Portline — $safeDevice</title>
   <style>
     :root {
-      --bg: #F5F4F0;
+      --bg: #F2F2F7;
       --surface: #FFFFFF;
-      --surface-alt: #ECEAE3;
-      --border: #E2DFD7;
-      --ink: #171614;
-      --ink-muted: #6B6963;
-      --accent: #D94E28;
-      --accent-soft: #FBECE7;
-      --accent-hover: #BF4220;
-      --green: #1F7A4D;
+      --surface-alt: #E5E5EA;
+      --border: #E2E2E7;
+      --ink: #1C1C1E;
+      --ink-muted: #636366;
+      --accent: #007AFF;
+      --accent-soft: #E8F2FF;
+      --accent-hover: #0062CC;
+      --green: #34C759;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
     }
@@ -99,7 +99,7 @@ String buildWebCompanionHtml({
     .iphone-hardware.dragover {
       transform: translateY(-3px) scale(1.015);
       box-shadow:
-        0 34px 66px rgba(217, 78, 40, 0.24),
+        0 34px 66px rgba(0, 122, 255, 0.24),
         0 10px 22px rgba(23, 22, 20, 0.14);
     }
     /* Physical Titanium Side Buttons */
@@ -126,7 +126,7 @@ String buildWebCompanionHtml({
     /* Live Interactive OLED Screen */
     .iphone-screen {
       position: relative;
-      background: linear-gradient(165deg, #F8F7F3 0%, #EFECE4 55%, #E7E3D9 100%);
+      background: linear-gradient(165deg, #F7F8FC 0%, #EEF1F7 55%, #E5E9F2 100%);
       border-radius: 37px;
       min-height: 516px;
       padding: 12px 16px 10px;
@@ -146,7 +146,7 @@ String buildWebCompanionHtml({
       pointer-events: none;
     }
     .iphone-screen.dragover {
-      background: linear-gradient(165deg, #FDF6F3 0%, #F9E9E2 100%);
+      background: linear-gradient(165deg, #EEF6FF 0%, #DCEBFF 100%);
     }
 
     /* Authentic iOS Status Bar + Dynamic Island */
@@ -238,7 +238,7 @@ String buildWebCompanionHtml({
       height: 60px;
       border-radius: 50%;
       background: var(--accent-soft);
-      border: 1px solid rgba(217, 78, 40, 0.25);
+      border: 1px solid rgba(0, 122, 255, 0.22);
       display: grid;
       place-items: center;
       margin-bottom: 14px;
@@ -727,15 +727,36 @@ String buildWebCompanionHtml({
       }
     });
 
-    function initLive() {
-      refreshAll();
+    let wsOpen = false;
+    let pollTimer = null;
+
+    function connectWs() {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
-      const ws = new WebSocket(proto + '://' + location.host + '/ws' + q);
       const led = document.getElementById('statusLed');
       const st = document.getElementById('statusText');
-      ws.onopen = () => { led.classList.remove('offline'); st.textContent = 'Yerel ağa bağlı'; };
-      ws.onclose = () => { led.classList.add('offline'); st.textContent = 'Bağlantı kesildi'; };
+      let ws;
+      try {
+        ws = new WebSocket(proto + '://' + location.host + '/ws' + q);
+      } catch (_) {
+        setTimeout(connectWs, 2000);
+        return;
+      }
+      ws.onopen = () => {
+        wsOpen = true;
+        led.classList.remove('offline');
+        st.textContent = 'Yerel ağa bağlı';
+        refreshAll();
+      };
+      ws.onclose = () => {
+        wsOpen = false;
+        led.classList.add('offline');
+        st.textContent = 'Yeniden bağlanıyor...';
+        setTimeout(connectWs, 2000);
+      };
+      ws.onerror = () => {
+        try { ws.close(); } catch (_) {}
+      };
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
@@ -743,6 +764,19 @@ String buildWebCompanionHtml({
           if (msg.clipboard) renderClipboard(msg.clipboard);
         } catch (_) {}
       };
+    }
+
+    function initLive() {
+      refreshAll();
+      connectWs();
+      if (!pollTimer) {
+        pollTimer = setInterval(() => {
+          refreshAll().catch(() => {});
+        }, 2500);
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshAll().catch(() => {});
+      });
     }
 
     if (!pinRequired) {

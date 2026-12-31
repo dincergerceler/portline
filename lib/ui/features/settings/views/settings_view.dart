@@ -547,7 +547,7 @@ class _SwitchRow extends StatelessWidget {
           const SizedBox(width: 12),
           CupertinoSwitch(
             value: value,
-            activeTrackColor: c.accent,
+            activeTrackColor: c.statusOnline,
             onChanged: onChanged,
           ),
         ],

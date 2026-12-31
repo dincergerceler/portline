@@ -114,8 +114,8 @@ class AppStrings {
 
   String get sectionApp => isTr ? 'GÖRÜNÜM VE DAVRANIŞ' : 'APPEARANCE & BEHAVIOR';
   String get theme => isTr ? 'Tema' : 'Theme';
-  String get themeLight => isTr ? 'Kağıt (Açık)' : 'Paper (Light)';
-  String get themeDark => isTr ? 'Grafit (Koyu)' : 'Graphite (Dark)';
+  String get themeLight => isTr ? 'Açık' : 'Light';
+  String get themeDark => isTr ? 'Koyu' : 'Dark';
   String get themeSystem => isTr ? 'Sistem' : 'System';
   String get language => isTr ? 'Dil' : 'Language';
   String get keepAwake =>

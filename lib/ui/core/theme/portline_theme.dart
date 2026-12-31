@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Intentional Swiss / Braun industrial palette.
-/// Warm paper light mode, true graphite dark mode, single vermilion accent.
+/// Authentic native Apple iOS HIG system palette.
+/// Cool iOS grouped gray (#F2F2F7) in Light mode, true OLED Black (#000000)
+/// in Dark mode, and Apple System Blue (#007AFF / #0A84FF) accent.
 class PortlineColors extends ThemeExtension<PortlineColors> {
   const PortlineColors({
     required this.canvas,
@@ -30,31 +31,31 @@ class PortlineColors extends ThemeExtension<PortlineColors> {
   final Color statusOffline;
 
   static const light = PortlineColors(
-    canvas: Color(0xFFF5F4F0),
+    canvas: Color(0xFFF2F2F7),
     surface: Color(0xFFFFFFFF),
-    surfaceAlt: Color(0xFFECEAE3),
-    border: Color(0xFFE2DFD7),
-    ink: Color(0xFF171614),
-    inkSecondary: Color(0xFF6B6963),
-    inkTertiary: Color(0xFF9A978F),
-    accent: Color(0xFFD94E28),
-    accentSoft: Color(0xFFFBECE7),
-    statusOnline: Color(0xFF1F7A4D),
-    statusOffline: Color(0xFFB84A39),
+    surfaceAlt: Color(0xFFE5E5EA),
+    border: Color(0xFFE2E2E7),
+    ink: Color(0xFF1C1C1E),
+    inkSecondary: Color(0xFF636366),
+    inkTertiary: Color(0xFF8E8E93),
+    accent: Color(0xFF007AFF),
+    accentSoft: Color(0xFFE8F2FF),
+    statusOnline: Color(0xFF34C759),
+    statusOffline: Color(0xFFFF3B30),
   );
 
   static const dark = PortlineColors(
-    canvas: Color(0xFF141413),
-    surface: Color(0xFF1E1D1B),
-    surfaceAlt: Color(0xFF282724),
-    border: Color(0xFF2E2D29),
-    ink: Color(0xFFF2F0EA),
-    inkSecondary: Color(0xFFA09D95),
-    inkTertiary: Color(0xFF706D66),
-    accent: Color(0xFFE85D35),
-    accentSoft: Color(0xFF331F19),
-    statusOnline: Color(0xFF34A86E),
-    statusOffline: Color(0xFFD96452),
+    canvas: Color(0xFF000000),
+    surface: Color(0xFF1C1C1E),
+    surfaceAlt: Color(0xFF2C2C2E),
+    border: Color(0xFF38383A),
+    ink: Color(0xFFFFFFFF),
+    inkSecondary: Color(0xFFAEAEB2),
+    inkTertiary: Color(0xFF636366),
+    accent: Color(0xFF0A84FF),
+    accentSoft: Color(0xFF13263D),
+    statusOnline: Color(0xFF30D158),
+    statusOffline: Color(0xFFFF453A),
   );
 
   @override
@@ -136,16 +137,16 @@ class PortlineTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: c.ink,
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.4,
+          fontSize: 21,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.45,
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: c.ink,
         contentTextStyle: TextStyle(color: c.surface, fontSize: 13),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
@@ -153,7 +154,7 @@ class PortlineTheme {
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? c.accent
+              ? c.statusOnline
               : c.border,
         ),
         trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
