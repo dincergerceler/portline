@@ -29,6 +29,7 @@ class PortlineViewModel extends ChangeNotifier {
   bool _initialized = false;
   bool _onboardingCompleted = true;
   bool _isBusy = false;
+  bool _userStopped = false;
 
   AppSettings get settings => _settings;
   bool get initialized => _initialized;
@@ -55,9 +56,20 @@ class PortlineViewModel extends ChangeNotifier {
   Future<void> init() async {
     _settings = await _settingsService.load();
     _onboardingCompleted = await _settingsService.isOnboardingCompleted();
+    try {
+      final iconData = await rootBundle.load('assets/icon/app_icon.png');
+      _serverService.setAppIconBytes(iconData.buffer.asUint8List());
+    } catch (_) {}
     _initialized = true;
     notifyListeners();
     await _serverService.start(_settings);
+  }
+
+  /// Automatically rebinds the local HTTP server when returning from iOS
+  /// background/lock screen so the PC browser reconnects seamlessly.
+  Future<void> onAppResumed() async {
+    if (!_initialized || _userStopped) return;
+    await _serverService.rebindPreservingState(_settings);
   }
 
   Future<void> completeOnboarding() async {
@@ -76,8 +88,10 @@ class PortlineViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       if (_serverService.isRunning) {
+        _userStopped = true;
         await _serverService.stop();
       } else {
+        _userStopped = false;
         await _serverService.start(_settings);
       }
     } finally {

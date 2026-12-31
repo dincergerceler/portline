@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
@@ -20,10 +21,16 @@ class LocalServerService {
   final List<ClipboardEntry> _clipboard = [];
 
   AppSettings _settings = const AppSettings();
+  Uint8List? _appIconBytes;
   String _localIp = '127.0.0.1';
   int _activePort = 8420;
   String? _lastError;
+  bool _isRebinding = false;
   ServerStateCallback? onStateChanged;
+
+  void setAppIconBytes(Uint8List bytes) {
+    _appIconBytes = bytes;
+  }
 
   bool get isRunning => _server != null;
   String get localIp => _localIp;
@@ -36,6 +43,19 @@ class LocalServerService {
 
   void updateSettings(AppSettings settings) {
     _settings = settings;
+    _broadcastState();
+  }
+
+  /// Rebinds the HTTP server cleanly after iOS resumes from background,
+  /// keeping all shared files and clipboard entries intact.
+  Future<void> rebindPreservingState(AppSettings settings) async {
+    if (_isRebinding) return;
+    _isRebinding = true;
+    try {
+      await start(settings);
+    } finally {
+      _isRebinding = false;
+    }
   }
 
   Future<String> resolveLocalIp() async {
@@ -189,8 +209,26 @@ class LocalServerService {
           buildWebCompanionHtml(
             deviceName: _settings.deviceName,
             pinRequired: _settings.pinEnabled,
+            languageCode: _settings.languageCode,
           ),
         );
+        await req.response.close();
+        return;
+      }
+
+      if ((path == '/favicon.png' || path == '/favicon.ico') &&
+          req.method == 'GET') {
+        if (_appIconBytes != null) {
+          req.response.headers.set(HttpHeaders.contentTypeHeader, 'image/png');
+          req.response.headers.set(
+            HttpHeaders.cacheControlHeader,
+            'public, max-age=86400',
+          );
+          req.response.add(_appIconBytes!);
+          await req.response.close();
+          return;
+        }
+        req.response.statusCode = HttpStatus.notFound;
         await req.response.close();
         return;
       }
@@ -199,6 +237,7 @@ class LocalServerService {
         await _sendJson(req, {
           'deviceName': _settings.deviceName,
           'pinRequired': _settings.pinEnabled,
+          'lang': _settings.languageCode,
           'version': '1.0.0',
         });
         return;
@@ -355,6 +394,8 @@ class LocalServerService {
 
   String _encodedState() {
     return jsonEncode({
+      'lang': _settings.languageCode,
+      'deviceName': _settings.deviceName,
       'files': _files.map((e) => e.toJson()).toList(),
       'clipboard': _clipboard.map((e) => e.toJson()).toList(),
     });

@@ -20,12 +20,13 @@ class PortlineApp extends StatefulWidget {
   State<PortlineApp> createState() => _PortlineAppState();
 }
 
-class _PortlineAppState extends State<PortlineApp> {
+class _PortlineAppState extends State<PortlineApp> with WidgetsBindingObserver {
   late final PortlineViewModel _viewModel;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _viewModel = PortlineViewModel(
       settingsService: SettingsService(),
       serverService: LocalServerService(),
@@ -33,7 +34,15 @@ class _PortlineAppState extends State<PortlineApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _viewModel.onAppResumed();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _viewModel.dispose();
     super.dispose();
   }

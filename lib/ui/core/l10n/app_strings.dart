@@ -9,8 +9,8 @@ class AppStrings {
   String get navClipboard => isTr ? 'Pano' : 'Clipboard';
   String get navSettings => isTr ? 'Ayarlar' : 'Settings';
 
-  String get serverReady => isTr ? 'Köprü Aktif' : 'Bridge Active';
-  String get serverStopped => isTr ? 'Köprü Kapalı' : 'Bridge Stopped';
+  String get serverReady => isTr ? 'Bağlantı Aktif' : 'Connected';
+  String get serverStopped => isTr ? 'Bağlantı Kapalı' : 'Disconnected';
   String get pcOpenHint => isTr
       ? 'Bilgisayar tarayıcısında bu adresi açın'
       : 'Open this address in your PC browser';

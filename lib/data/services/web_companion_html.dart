@@ -1,17 +1,21 @@
-/// Embedded Swiss-utility HTML/CSS/JS companion interface served directly to
-/// Windows / Mac / Linux browsers over local Wi-Fi — featuring a realistic
-/// Titanium iPhone Pro hardware frame with physical side buttons, real iOS
-/// status bar, glossy Dynamic Island lens, and interactive drag-and-drop screen.
+/// Embedded Apple-native HTML/CSS/JS companion interface served directly to
+/// Windows / Mac / Linux browsers over local Wi-Fi — featuring the real
+/// Portline app icon (favicon + header), realistic Titanium iPhone Pro frame,
+/// unified connection status, and live TR/EN language sync from iPhone.
 String buildWebCompanionHtml({
   required String deviceName,
   required bool pinRequired,
+  String languageCode = 'tr',
 }) {
   final safeDevice = _escapeHtml(deviceName);
+  final safeLang = languageCode == 'en' ? 'en' : 'tr';
   return '''<!DOCTYPE html>
-<html lang="tr">
+<html lang="$safeLang">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/favicon.png" />
   <title>Portline — $safeDevice</title>
   <style>
     :root {
@@ -52,21 +56,24 @@ String buildWebCompanionHtml({
       flex-wrap: wrap;
     }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-mark {
-      width: 34px; height: 34px; border-radius: 8px;
-      background: var(--ink); color: #FFFFFF;
-      display: grid; place-items: center;
-      font-weight: 700; font-size: 16px;
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      object-fit: cover;
+      display: block;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
     }
-    .brand-title { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+    .brand-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
     .brand-sub { font-size: 12px; color: var(--ink-muted); }
     .status-pill {
       display: inline-flex; align-items: center; gap: 8px;
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 500;
+      border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600;
+      color: var(--ink);
     }
     .led { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
-    .led.offline { background: #B84A39; }
+    .led.offline { background: #FF3B30; }
     .grid {
       display: grid;
       grid-template-columns: 310px 1fr;
@@ -102,7 +109,6 @@ String buildWebCompanionHtml({
         0 34px 66px rgba(0, 122, 255, 0.24),
         0 10px 22px rgba(23, 22, 20, 0.14);
     }
-    /* Physical Titanium Side Buttons */
     .hw-btn {
       position: absolute;
       width: 3.5px;
@@ -115,7 +121,6 @@ String buildWebCompanionHtml({
     .btn-vol-down { left: -3.5px; top: 192px; height: 44px; }
     .btn-power { right: -3.5px; top: 150px; height: 64px; }
 
-    /* Inner Obsidian Glass Bezel */
     .iphone-bezel {
       background: #0A0A0B;
       border-radius: 46px;
@@ -123,7 +128,6 @@ String buildWebCompanionHtml({
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
     }
 
-    /* Live Interactive OLED Screen */
     .iphone-screen {
       position: relative;
       background: linear-gradient(165deg, #F7F8FC 0%, #EEF1F7 55%, #E5E9F2 100%);
@@ -149,7 +153,6 @@ String buildWebCompanionHtml({
       background: linear-gradient(165deg, #EEF6FF 0%, #DCEBFF 100%);
     }
 
-    /* Authentic iOS Status Bar + Dynamic Island */
     .ios-statusbar {
       width: 100%;
       display: grid;
@@ -201,7 +204,6 @@ String buildWebCompanionHtml({
       color: var(--ink);
     }
 
-    /* Interactive Drop Card Inside iPhone Screen */
     .phone-header-chip {
       font-family: var(--mono);
       font-size: 10.5px;
@@ -413,7 +415,7 @@ String buildWebCompanionHtml({
       font-size: 11px; color: var(--ink-muted); font-family: var(--mono);
     }
     .pin-overlay {
-      position: fixed; inset: 0; background: rgba(245, 244, 240, 0.96);
+      position: fixed; inset: 0; background: rgba(242, 242, 247, 0.96);
       display: ${pinRequired ? 'grid' : 'none'};
       place-items: center; z-index: 50; padding: 20px;
     }
@@ -429,14 +431,14 @@ String buildWebCompanionHtml({
       background: var(--bg); margin: 16px 0 12px; outline: none;
     }
     .pin-input:focus { border-color: var(--accent); background: #fff; }
-    .pin-error { color: var(--accent); font-size: 12px; min-height: 18px; margin-bottom: 8px; }
+    .pin-error { color: #FF3B30; font-size: 12px; min-height: 18px; margin-bottom: 8px; }
   </style>
 </head>
 <body>
   <div id="pinOverlay" class="pin-overlay">
     <div class="pin-box">
-      <div class="brand-title" style="margin-bottom:6px;">Oturum PIN Kodu</div>
-      <div class="brand-sub">Devam etmek için iPhone ekranındaki 6 haneli kodu girin.</div>
+      <div id="pinTitle" class="brand-title" style="margin-bottom:6px;">Oturum PIN Kodu</div>
+      <div id="pinSub" class="brand-sub">Devam etmek için iPhone ekranındaki 6 haneli kodu girin.</div>
       <input id="pinInput" class="pin-input" maxlength="6" inputmode="numeric" placeholder="000000" />
       <div id="pinError" class="pin-error"></div>
       <button id="pinSubmit" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px;">Bağlan</button>
@@ -446,20 +448,19 @@ String buildWebCompanionHtml({
   <div class="shell">
     <header>
       <div class="brand">
-        <div class="brand-mark">P</div>
+        <img src="/favicon.png" class="brand-icon" alt="Portline" />
         <div>
           <div class="brand-title">Portline</div>
-          <div class="brand-sub">$safeDevice • Yerel Wi-Fi Köprüsü</div>
+          <div id="brandSub" class="brand-sub">$safeDevice • Yerel Wi-Fi Köprüsü</div>
         </div>
       </div>
       <div class="status-pill">
         <span id="statusLed" class="led"></span>
-        <span id="statusText">Yerel ağa bağlı</span>
+        <span id="statusText">Bağlantı Aktif</span>
       </div>
     </header>
 
     <div class="grid">
-      <!-- Left: Realistic Brushed Titanium iPhone Pro Hardware -->
       <div class="iphone-stage">
         <div id="iphoneFrame" class="iphone-hardware">
           <div class="hw-btn btn-action"></div>
@@ -497,7 +498,7 @@ String buildWebCompanionHtml({
                 </div>
               </div>
 
-              <div class="phone-header-chip">$safeDevice</div>
+              <div id="phoneDeviceTag" class="phone-header-chip">$safeDevice</div>
 
               <div class="phone-drop-card">
                 <div class="attach-circle">
@@ -505,8 +506,8 @@ String buildWebCompanionHtml({
                     <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
                   </svg>
                 </div>
-                <div class="phone-drop-title">iPhone'a Gönder</div>
-                <div class="phone-drop-hint">Fotoğraf veya belgeyi ekrana sürükleyip bırakın ya da dokunun</div>
+                <div id="dropTitle" class="phone-drop-title">iPhone'a Gönder</div>
+                <div id="dropHint" class="phone-drop-hint">Fotoğraf veya belgeyi ekrana sürükleyip bırakın ya da dokunun</div>
 
                 <div id="progressWrap" class="progress-wrap">
                   <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
@@ -521,12 +522,11 @@ String buildWebCompanionHtml({
         </div>
       </div>
 
-      <!-- Right: Files & Live Clipboard -->
       <div class="right-col">
         <section class="card">
           <div class="section-label">
-            <span>Paylaşılan Dosyalar</span>
-            <span id="fileCount" style="font-family:var(--mono);">0 öğe</span>
+            <span id="filesLabel">Paylaşılan Dosyalar</span>
+            <span id="fileCount" style="font-family:var(--mono);">0</span>
           </div>
           <div id="fileList" class="list">
             <div class="empty">Henüz paylaşılan dosya yok.</div>
@@ -535,7 +535,7 @@ String buildWebCompanionHtml({
 
         <section class="card">
           <div class="section-label">
-            <span>Anlık Pano</span>
+            <span id="clipLabel">Canlı Pano</span>
             <span style="font-family:var(--mono);">PC ↔ iPhone</span>
           </div>
           <textarea id="clipInput" placeholder="Link, not veya metin yapıştırın..."></textarea>
@@ -551,6 +551,83 @@ String buildWebCompanionHtml({
   </div>
 
   <script>
+    const I18N = {
+      tr: {
+        sub: 'Yerel Wi-Fi Köprüsü',
+        connected: 'Bağlantı Aktif',
+        reconnecting: 'Yeniden Bağlanıyor...',
+        dropTitle: "iPhone'a Gönder",
+        dropHint: 'Fotoğraf veya belgeyi ekrana sürükleyip bırakın ya da dokunun',
+        filesLabel: 'Paylaşılan Dosyalar',
+        items: 'öğe',
+        filesEmpty: 'Henüz paylaşılan dosya yok.',
+        download: 'İndir',
+        clipLabel: 'Canlı Pano',
+        clipPlaceholder: 'Link, not veya metin yapıştırın...',
+        clipSend: "iPhone'a Gönder",
+        clipEmpty: 'Pano henüz boş.',
+        copy: 'Kopyala',
+        copied: 'Kopyalandı',
+        pinTitle: 'Oturum PIN Kodu',
+        pinSub: 'Devam etmek için iPhone ekranındaki 6 haneli kodu girin.',
+        pinBtn: 'Bağlan',
+        pinErr: 'PIN kodu hatalı. Cihaz ekranını kontrol edin.'
+      },
+      en: {
+        sub: 'Local Wi-Fi Bridge',
+        connected: 'Connected',
+        reconnecting: 'Reconnecting...',
+        dropTitle: 'Send to iPhone',
+        dropHint: 'Drag and drop photos or documents onto the screen, or click',
+        filesLabel: 'Shared Files',
+        items: 'items',
+        filesEmpty: 'No shared files yet.',
+        download: 'Download',
+        clipLabel: 'Live Clipboard',
+        clipPlaceholder: 'Paste a link, note, or text...',
+        clipSend: 'Send to iPhone',
+        clipEmpty: 'Clipboard is empty.',
+        copy: 'Copy',
+        copied: 'Copied',
+        pinTitle: 'Session PIN',
+        pinSub: 'Enter the 6-digit code shown on your iPhone to continue.',
+        pinBtn: 'Connect',
+        pinErr: 'Incorrect PIN. Check your device screen.'
+      }
+    };
+
+    let currentLang = '$safeLang';
+    let currentDevice = '$safeDevice';
+    let lastFiles = [];
+    let lastClipboard = [];
+    let wsOpen = false;
+    let pollTimer = null;
+
+    function t(key) {
+      return (I18N[currentLang] || I18N.tr)[key];
+    }
+
+    function applyLanguage(lang, devName) {
+      if (lang && (lang === 'tr' || lang === 'en')) currentLang = lang;
+      if (devName) currentDevice = devName;
+      document.documentElement.lang = currentLang;
+      document.title = 'Portline — ' + currentDevice;
+      document.getElementById('brandSub').textContent = currentDevice + ' • ' + t('sub');
+      document.getElementById('phoneDeviceTag').textContent = currentDevice;
+      document.getElementById('statusText').textContent = wsOpen ? t('connected') : t('reconnecting');
+      document.getElementById('dropTitle').textContent = t('dropTitle');
+      document.getElementById('dropHint').textContent = t('dropHint');
+      document.getElementById('filesLabel').textContent = t('filesLabel');
+      document.getElementById('clipLabel').textContent = t('clipLabel');
+      document.getElementById('clipInput').placeholder = t('clipPlaceholder');
+      document.getElementById('clipSendBtn').textContent = t('clipSend');
+      document.getElementById('pinTitle').textContent = t('pinTitle');
+      document.getElementById('pinSub').textContent = t('pinSub');
+      document.getElementById('pinSubmit').textContent = t('pinBtn');
+      renderFiles(lastFiles);
+      renderClipboard(lastClipboard);
+    }
+
     function updateClock() {
       const d = new Date();
       const hh = String(d.getHours()).padStart(2, '0');
@@ -582,7 +659,7 @@ String buildWebCompanionHtml({
         document.getElementById('pinOverlay').style.display = 'none';
         initLive();
       } else {
-        err.textContent = 'PIN kodu hatalı. Cihaz ekranını kontrol edin.';
+        err.textContent = t('pinErr');
       }
     }
 
@@ -598,13 +675,14 @@ String buildWebCompanionHtml({
     }
 
     function renderFiles(files) {
+      lastFiles = files || [];
       const list = document.getElementById('fileList');
-      document.getElementById('fileCount').textContent = files.length + ' öğe';
-      if (!files.length) {
-        list.innerHTML = '<div class="empty">Henüz paylaşılan dosya yok.</div>';
+      document.getElementById('fileCount').textContent = lastFiles.length + ' ' + t('items');
+      if (!lastFiles.length) {
+        list.innerHTML = '<div class="empty">' + escapeHtml(t('filesEmpty')) + '</div>';
         return;
       }
-      list.innerHTML = files.map((f) => {
+      list.innerHTML = lastFiles.map((f) => {
         const dir = f.direction === 'incoming' ? 'PC → iPhone' : 'iPhone → PC';
         const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
         return '<div class="file-row">'
@@ -614,41 +692,48 @@ String buildWebCompanionHtml({
           + '<div class="file-name" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</div>'
           + '<div class="file-sub">' + escapeHtml(f.formattedSize) + ' • ' + dir + '</div>'
           + '</div></div>'
-          + '<a class="btn" href="/api/files/' + encodeURIComponent(f.id) + q + '" download>İndir</a>'
+          + '<a class="btn" href="/api/files/' + encodeURIComponent(f.id) + q + '" download>' + escapeHtml(t('download')) + '</a>'
           + '</div>';
       }).join('');
     }
 
     function renderClipboard(items) {
+      lastClipboard = items || [];
       const list = document.getElementById('clipList');
-      if (!items.length) {
-        list.innerHTML = '<div class="empty">Pano henüz boş.</div>';
+      if (!lastClipboard.length) {
+        list.innerHTML = '<div class="empty">' + escapeHtml(t('clipEmpty')) + '</div>';
         return;
       }
-      list.innerHTML = items.map((c) => {
+      list.innerHTML = lastClipboard.map((c) => {
         const src = c.source === 'browser' ? 'PC' : 'iPhone';
         return '<div class="clip-item">'
           + '<div class="clip-text">' + escapeHtml(c.text) + '</div>'
           + '<div class="clip-footer">'
           + '<span>' + src + '</span>'
-          + '<button class="btn" style="padding:4px 10px;font-size:12px;" data-copy="' + encodeURIComponent(c.text) + '">Kopyala</button>'
+          + '<button class="btn" style="padding:4px 10px;font-size:12px;" data-copy="' + encodeURIComponent(c.text) + '">' + escapeHtml(t('copy')) + '</button>'
           + '</div></div>';
       }).join('');
       list.querySelectorAll('[data-copy]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           await navigator.clipboard.writeText(decodeURIComponent(btn.dataset.copy));
-          const old = btn.textContent;
-          btn.textContent = 'Kopyalandı';
-          setTimeout(() => btn.textContent = old, 1400);
+          btn.textContent = t('copied');
+          setTimeout(() => btn.textContent = t('copy'), 1400);
         });
       });
     }
 
     async function refreshAll() {
-      const [fRes, cRes] = await Promise.all([
+      const [infoRes, fRes, cRes] = await Promise.all([
+        fetch('/api/info'),
         fetch('/api/files', { headers: headers() }),
         fetch('/api/clipboard', { headers: headers() })
       ]);
+      if (infoRes.ok) {
+        const info = await infoRes.json();
+        if (info.lang !== currentLang || info.deviceName !== currentDevice) {
+          applyLanguage(info.lang, info.deviceName);
+        }
+      }
       if (fRes.ok) renderFiles(await fRes.json());
       if (cRes.ok) renderClipboard(await cRes.json());
     }
@@ -667,7 +752,7 @@ String buildWebCompanionHtml({
           if (e.lengthComputable) {
             const pct = Math.round((e.loaded / e.total) * 100);
             fill.style.width = pct + '%';
-            text.textContent = file.name + ' — %' + pct;
+            text.textContent = file.name + ' — ' + pct + '%';
           }
         };
         xhr.onload = () => {
@@ -727,9 +812,6 @@ String buildWebCompanionHtml({
       }
     });
 
-    let wsOpen = false;
-    let pollTimer = null;
-
     function connectWs() {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
@@ -745,13 +827,13 @@ String buildWebCompanionHtml({
       ws.onopen = () => {
         wsOpen = true;
         led.classList.remove('offline');
-        st.textContent = 'Yerel ağa bağlı';
+        st.textContent = t('connected');
         refreshAll();
       };
       ws.onclose = () => {
         wsOpen = false;
         led.classList.add('offline');
-        st.textContent = 'Yeniden bağlanıyor...';
+        st.textContent = t('reconnecting');
         setTimeout(connectWs, 2000);
       };
       ws.onerror = () => {
@@ -760,6 +842,7 @@ String buildWebCompanionHtml({
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
+          if (msg.lang || msg.deviceName) applyLanguage(msg.lang, msg.deviceName);
           if (msg.files) renderFiles(msg.files);
           if (msg.clipboard) renderClipboard(msg.clipboard);
         } catch (_) {}
@@ -767,6 +850,7 @@ String buildWebCompanionHtml({
     }
 
     function initLive() {
+      applyLanguage(currentLang, currentDevice);
       refreshAll();
       connectWs();
       if (!pollTimer) {
@@ -779,6 +863,7 @@ String buildWebCompanionHtml({
       });
     }
 
+    applyLanguage(currentLang, currentDevice);
     if (!pinRequired) {
       initLive();
     }
