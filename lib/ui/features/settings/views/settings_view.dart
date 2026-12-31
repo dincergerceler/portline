@@ -292,6 +292,12 @@ class SettingsView extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Column(
             children: [
+              _ValueRow(
+                label: strings.isTr ? 'Tanıtımı Tekrar Gör' : 'Replay Intro',
+                value: '',
+                onTap: viewModel.replayOnboarding,
+              ),
+              _Hairline(color: c.border),
               InkWell(
                 onTap: () {
                   viewModel.clearHistory();

@@ -27,10 +27,12 @@ class PortlineViewModel extends ChangeNotifier {
 
   AppSettings _settings = const AppSettings();
   bool _initialized = false;
+  bool _onboardingCompleted = true;
   bool _isBusy = false;
 
   AppSettings get settings => _settings;
   bool get initialized => _initialized;
+  bool get showOnboarding => _initialized && !_onboardingCompleted;
   bool get isBusy => _isBusy;
 
   bool get isRunning => _serverService.isRunning;
@@ -52,9 +54,21 @@ class PortlineViewModel extends ChangeNotifier {
 
   Future<void> init() async {
     _settings = await _settingsService.load();
+    _onboardingCompleted = await _settingsService.isOnboardingCompleted();
     _initialized = true;
     notifyListeners();
     await _serverService.start(_settings);
+  }
+
+  Future<void> completeOnboarding() async {
+    _onboardingCompleted = true;
+    await _settingsService.setOnboardingCompleted(true);
+    notifyListeners();
+  }
+
+  void replayOnboarding() {
+    _onboardingCompleted = false;
+    notifyListeners();
   }
 
   Future<void> toggleServer() async {

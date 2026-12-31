@@ -15,6 +15,17 @@ class SettingsService {
   static const _kKeepAwake = 'portline.keep_awake';
   static const _kTheme = 'portline.theme';
   static const _kLang = 'portline.lang';
+  static const _kOnboardingDone = 'portline.onboarding_done';
+
+  Future<bool> isOnboardingCompleted() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kOnboardingDone) ?? false;
+  }
+
+  Future<void> setOnboardingCompleted(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kOnboardingDone, value);
+  }
 
   Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();

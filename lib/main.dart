@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'data/services/local_server_service.dart';
 import 'data/services/settings_service.dart';
+import 'ui/core/l10n/app_strings.dart';
 import 'ui/core/theme/portline_theme.dart';
 import 'ui/features/home/view_models/portline_view_model.dart';
 import 'ui/features/home/views/home_shell.dart';
+import 'ui/features/onboarding/views/onboarding_view.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,13 +43,19 @@ class _PortlineAppState extends State<PortlineApp> {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
+        final strings = AppStrings(_viewModel.settings.languageCode);
         return MaterialApp(
           title: 'Portline',
           debugShowCheckedModeBanner: false,
           theme: PortlineTheme.build(Brightness.light),
           darkTheme: PortlineTheme.build(Brightness.dark),
           themeMode: _viewModel.themeMode,
-          home: HomeShell(viewModel: _viewModel),
+          home: _viewModel.showOnboarding
+              ? OnboardingView(
+                  strings: strings,
+                  onComplete: _viewModel.completeOnboarding,
+                )
+              : HomeShell(viewModel: _viewModel),
         );
       },
     );
