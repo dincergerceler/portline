@@ -786,7 +786,9 @@ String buildWebCompanionHtml({
         const fill = document.getElementById('progressFill');
         const text = document.getElementById('progressText');
         wrap.style.display = 'block';
+        text.style.color = '';
         xhr.open('POST', '/api/upload');
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
         xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
         if (sessionPin) xhr.setRequestHeader('X-Portline-Pin', sessionPin);
         xhr.upload.onprogress = (e) => {
@@ -797,24 +799,43 @@ String buildWebCompanionHtml({
           }
         };
         xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) resolve();
-          else reject(new Error('Upload failed'));
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+          } else {
+            let msg = 'HTTP ' + xhr.status;
+            try {
+              const j = JSON.parse(xhr.responseText);
+              if (j && j.error) msg = j.error;
+            } catch (_) {}
+            reject(new Error(msg));
+          }
         };
-        xhr.onerror = reject;
+        xhr.onerror = () => reject(new Error('Network error'));
         xhr.send(file);
       });
     }
 
     async function handleFiles(fileList) {
       if (!fileList || !fileList.length) return;
-      for (const file of fileList) {
-        await uploadFile(file);
+      const wrap = document.getElementById('progressWrap');
+      const fill = document.getElementById('progressFill');
+      const text = document.getElementById('progressText');
+      try {
+        for (const file of fileList) {
+          await uploadFile(file);
+        }
+        await refreshAll();
+        setTimeout(() => {
+          wrap.style.display = 'none';
+          fill.style.width = '0%';
+        }, 600);
+      } catch (err) {
+        text.style.color = '#FF3B30';
+        text.textContent = 'Error: ' + (err && err.message ? err.message : 'Upload failed');
+      } finally {
+        const input = document.getElementById('fileInput');
+        if (input) input.value = '';
       }
-      setTimeout(() => {
-        document.getElementById('progressWrap').style.display = 'none';
-        document.getElementById('progressFill').style.width = '0%';
-      }, 600);
-      await refreshAll();
     }
 
     const dropzone = document.getElementById('dropzone');

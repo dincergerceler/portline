@@ -416,8 +416,14 @@ class LocalServerService {
 
       if (path == '/api/upload' && req.method == 'POST') {
         final encodedName = req.headers.value('X-File-Name') ?? 'file';
-        final rawName = Uri.decodeComponent(encodedName);
-        final safeName = p.basename(rawName).replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
+        String rawName;
+        try {
+          rawName = Uri.decodeComponent(encodedName);
+        } catch (_) {
+          rawName = encodedName;
+        }
+        final safeName =
+            p.basename(rawName).replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
 
         final dir = await _receivedDirectory();
         var targetPath = p.join(dir.path, safeName);
@@ -429,14 +435,17 @@ class LocalServerService {
         }
 
         final outFile = File(targetPath);
-        final sink = outFile.openWrite();
+        final raf = await outFile.open(mode: FileMode.write);
         var totalBytes = 0;
-        await for (final chunk in req) {
-          totalBytes += chunk.length;
-          sink.add(chunk);
+        try {
+          await for (final chunk in req) {
+            await raf.writeFrom(chunk);
+            totalBytes += chunk.length;
+          }
+          await raf.flush();
+        } finally {
+          await raf.close();
         }
-        await sink.flush();
-        await sink.close();
 
         final item = TransferItem(
           id: '${DateTime.now().microsecondsSinceEpoch}_in',
@@ -471,22 +480,33 @@ class LocalServerService {
 
       req.response.statusCode = HttpStatus.notFound;
       await req.response.close();
-    } catch (_) {
+    } catch (e) {
       try {
         req.response.statusCode = HttpStatus.internalServerError;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({'ok': false, 'error': e.toString()}));
         await req.response.close();
       } catch (_) {}
     }
   }
 
   /// Saves directly to the app's Documents root so iOS Files app shows them
-  /// immediately inside "On My iPhone › Portline" with zero extra subfolder.
+  /// immediately inside "On My iPhone › Portline". Falls back to temp dir if
+  /// Documents is unavailable (e.g., restricted container environments).
   Future<Directory> _receivedDirectory() async {
-    final base = await getApplicationDocumentsDirectory();
-    if (!await base.exists()) {
-      await base.create(recursive: true);
+    try {
+      final base = await getApplicationDocumentsDirectory();
+      if (!await base.exists()) {
+        await base.create(recursive: true);
+      }
+      return base;
+    } catch (_) {
+      final tmp = await getTemporaryDirectory();
+      if (!await tmp.exists()) {
+        await tmp.create(recursive: true);
+      }
+      return tmp;
     }
-    return base;
   }
 
   String _encodedState() {
