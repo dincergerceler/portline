@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -345,6 +346,44 @@ class LocalServerService {
 
       if (path == '/api/files' && req.method == 'GET') {
         await _sendJson(req, _files.map((e) => e.toJson()).toList());
+        return;
+      }
+
+      if (path == '/api/files/zip' && req.method == 'GET') {
+        if (_files.isEmpty) {
+          req.response.statusCode = HttpStatus.notFound;
+          await req.response.close();
+          return;
+        }
+        final archive = Archive();
+        final usedNames = <String>{};
+        for (final item in _files) {
+          final file = File(item.path);
+          if (!await file.exists()) continue;
+          final bytes = await file.readAsBytes();
+          var entryName = item.name;
+          var counter = 1;
+          while (usedNames.contains(entryName)) {
+            final stem = p.basenameWithoutExtension(item.name);
+            final ext = p.extension(item.name);
+            entryName = '${stem}_$counter$ext';
+            counter++;
+          }
+          usedNames.add(entryName);
+          archive.addFile(ArchiveFile(entryName, bytes.length, bytes));
+        }
+        final zipBytes = ZipEncoder().encode(archive);
+        req.response.headers.set(
+          HttpHeaders.contentTypeHeader,
+          'application/zip',
+        );
+        req.response.headers.set(
+          'Content-Disposition',
+          'attachment; filename="Portline_Files.zip"',
+        );
+        req.response.headers.contentLength = zipBytes.length;
+        req.response.add(zipBytes);
+        await req.response.close();
         return;
       }
 

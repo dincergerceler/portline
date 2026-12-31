@@ -58,6 +58,24 @@ void main() {
       expect(authRes.statusCode, HttpStatus.ok);
       final filesJson = await utf8.decoder.bind(authRes).join();
       expect(jsonDecode(filesJson), isEmpty);
+
+      // 4. Add two temp files and verify /api/files/zip returns a valid ZIP
+      final tempDir = await Directory.systemTemp.createTemp('portline_test_');
+      final f1 = File('${tempDir.path}/a.txt')..writeAsStringSync('hello');
+      final f2 = File('${tempDir.path}/b.txt')..writeAsStringSync('world');
+      await server.addOutgoingFiles([f1, f2]);
+
+      final zipReq =
+          await client.get('127.0.0.1', server.activePort, '/api/files/zip');
+      zipReq.headers.set('X-Portline-Pin', '123456');
+      final zipRes = await zipReq.close();
+      expect(zipRes.statusCode, HttpStatus.ok);
+      final zipBytes = await zipRes.fold<List<int>>([], (a, b) => a..addAll(b));
+      expect(zipBytes.length, greaterThan(40));
+      // ZIP magic header 'PK'
+      expect(zipBytes[0], 0x50);
+      expect(zipBytes[1], 0x4B);
+      await tempDir.delete(recursive: true);
     } finally {
       client.close(force: true);
       await server.stop(notify: false);

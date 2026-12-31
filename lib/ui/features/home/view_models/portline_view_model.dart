@@ -3,9 +3,13 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../../data/services/local_server_service.dart';
 import '../../../../data/services/settings_service.dart';
@@ -65,6 +69,17 @@ class PortlineViewModel extends ChangeNotifier {
     _initialized = true;
     notifyListeners();
     await _serverService.start(_settings);
+    await _syncWakelock();
+  }
+
+  Future<void> _syncWakelock() async {
+    try {
+      if (_serverService.isRunning && _settings.keepScreenAwake) {
+        await WakelockPlus.enable();
+      } else {
+        await WakelockPlus.disable();
+      }
+    } catch (_) {}
   }
 
   /// Automatically rebinds the local HTTP server when returning from iOS
@@ -131,6 +146,7 @@ class PortlineViewModel extends ChangeNotifier {
         _userStopped = false;
         await _serverService.start(_settings);
       }
+      await _syncWakelock();
     } finally {
       _isBusy = false;
       notifyListeners();
@@ -178,9 +194,52 @@ class PortlineViewModel extends ChangeNotifier {
     if (selected.isEmpty) return 0;
     if (!_serverService.isRunning) {
       await _serverService.start(_settings);
+      await _syncWakelock();
     }
-    await _serverService.addOutgoingFiles(selected);
-    return selected.length;
+    final prepared = await _prepareOutgoingFiles(selected);
+    await _serverService.addOutgoingFiles(prepared);
+    return prepared.length;
+  }
+
+  /// Converts HEIC/HEIF photos to high-quality JPG on iOS/Android when
+  /// "Convert HEIC → JPG" is enabled, preserving EXIF if configured.
+  Future<List<File>> _prepareOutgoingFiles(List<File> files) async {
+    if (!_settings.convertHeicToJpg ||
+        !(Platform.isIOS || Platform.isAndroid)) {
+      return files;
+    }
+
+    final result = <File>[];
+    final tempDir = await getTemporaryDirectory();
+
+    for (final file in files) {
+      final ext = p.extension(file.path).toLowerCase();
+      if (ext == '.heic' || ext == '.heif') {
+        try {
+          final now = DateTime.now();
+          final stamp =
+              '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}_${result.length}';
+          final stem = p.basenameWithoutExtension(file.path);
+          final outName = stem.startsWith('image_picker_')
+              ? 'Photo_$stamp.jpg'
+              : '$stem.jpg';
+          final targetPath = p.join(tempDir.path, outName);
+          final converted = await FlutterImageCompress.compressAndGetFile(
+            file.path,
+            targetPath,
+            format: CompressFormat.jpeg,
+            quality: 92,
+            keepExif: _settings.preserveMetadata,
+          );
+          if (converted != null) {
+            result.add(File(converted.path));
+            continue;
+          }
+        } catch (_) {}
+      }
+      result.add(file);
+    }
+    return result;
   }
 
   /// Saves an image or video directly to the iPhone/Android Photos library.
@@ -237,6 +296,7 @@ class PortlineViewModel extends ChangeNotifier {
     if (restartServer && _serverService.isRunning) {
       await _serverService.start(_settings);
     }
+    await _syncWakelock();
   }
 
   Future<void> regeneratePin() async {
@@ -246,6 +306,7 @@ class PortlineViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    WakelockPlus.disable().catchError((_) {});
     _serverService.stop(notify: false);
     super.dispose();
   }

@@ -527,7 +527,10 @@ String buildWebCompanionHtml({
         <section class="card">
           <div class="section-label">
             <span id="filesLabel">Paylaşılan Dosyalar</span>
-            <span id="fileCount" style="font-family:var(--mono);">0</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <a id="zipAllBtn" class="btn" style="display:none;padding:4px 10px;font-size:11.5px;text-transform:none;letter-spacing:0;" href="/api/files/zip" download="Portline_Files.zip">Download All (ZIP)</a>
+              <span id="fileCount" style="font-family:var(--mono);">0</span>
+            </div>
           </div>
           <div id="fileList" class="list">
             <div class="empty">Henüz paylaşılan dosya yok.</div>
@@ -556,7 +559,7 @@ String buildWebCompanionHtml({
       en: {
         sub: 'Local Wi-Fi Bridge', connected: 'Connected', reconnecting: 'Reconnecting...',
         dropTitle: 'Send to iPhone', dropHint: 'Drag and drop photos or documents onto the screen, or click',
-        filesLabel: 'Shared Files', items: 'items', filesEmpty: 'No shared files yet.', download: 'Download',
+        filesLabel: 'Shared Files', items: 'items', filesEmpty: 'No shared files yet.', download: 'Download', downloadZip: 'Download All (ZIP)',
         clipLabel: 'Live Clipboard', clipPlaceholder: 'Paste a link, note, or text...', clipSend: 'Send to iPhone',
         clipEmpty: 'Clipboard is empty.', copy: 'Copy', copied: 'Copied',
         pinTitle: 'Session PIN', pinSub: 'Enter the 6-digit code shown on your iPhone to continue.', pinBtn: 'Connect', pinErr: 'Incorrect PIN.'
@@ -564,7 +567,7 @@ String buildWebCompanionHtml({
       tr: {
         sub: 'Yerel Wi-Fi Köprüsü', connected: 'Bağlantı Aktif', reconnecting: 'Yeniden Bağlanıyor...',
         dropTitle: "iPhone'a Gönder", dropHint: 'Fotoğraf veya belgeyi ekrana sürükleyip bırakın ya da dokunun',
-        filesLabel: 'Paylaşılan Dosyalar', items: 'öğe', filesEmpty: 'Henüz paylaşılan dosya yok.', download: 'İndir',
+        filesLabel: 'Paylaşılan Dosyalar', items: 'öğe', filesEmpty: 'Henüz paylaşılan dosya yok.', download: 'İndir', downloadZip: 'Tümünü İndir (ZIP)',
         clipLabel: 'Canlı Pano', clipPlaceholder: 'Link, not veya metin yapıştırın...', clipSend: "iPhone'a Gönder",
         clipEmpty: 'Pano henüz boş.', copy: 'Kopyala', copied: 'Kopyalandı',
         pinTitle: 'Oturum PIN Kodu', pinSub: 'Devam etmek için iPhone ekranındaki 6 haneli kodu girin.', pinBtn: 'Bağlan', pinErr: 'PIN kodu hatalı.'
@@ -572,7 +575,7 @@ String buildWebCompanionHtml({
       de: {
         sub: 'Lokale WLAN-Brücke', connected: 'Verbunden', reconnecting: 'Verbinde erneut...',
         dropTitle: 'An iPhone senden', dropHint: 'Fotos oder Dokumente hier ablegen oder klicken',
-        filesLabel: 'Geteilte Dateien', items: 'Objekte', filesEmpty: 'Noch keine Dateien.', download: 'Laden',
+        filesLabel: 'Geteilte Dateien', items: 'Objekte', filesEmpty: 'Noch keine Dateien.', download: 'Laden', downloadZip: 'Alle laden (ZIP)',
         clipLabel: 'Live-Zwischenablage', clipPlaceholder: 'Link oder Text einfügen...', clipSend: 'An iPhone senden',
         clipEmpty: 'Zwischenablage ist leer.', copy: 'Kopieren', copied: 'Kopiert',
         pinTitle: 'Sitzungs-PIN', pinSub: '6-stelligen Code vom iPhone eingeben.', pinBtn: 'Verbinden', pinErr: 'Falsche PIN.'
@@ -580,7 +583,7 @@ String buildWebCompanionHtml({
       es: {
         sub: 'Puente Wi-Fi local', connected: 'Conectado', reconnecting: 'Reconectando...',
         dropTitle: 'Enviar a iPhone', dropHint: 'Arrastra fotos o documentos a la pantalla o haz clic',
-        filesLabel: 'Archivos compartidos', items: 'elementos', filesEmpty: 'Sin archivos aún.', download: 'Descargar',
+        filesLabel: 'Archivos compartidos', items: 'elementos', filesEmpty: 'Sin archivos aún.', download: 'Descargar', downloadZip: 'Descargar todo (ZIP)',
         clipLabel: 'Portapapeles en vivo', clipPlaceholder: 'Pega un enlace o texto...', clipSend: 'Enviar a iPhone',
         clipEmpty: 'Portapapeles vacío.', copy: 'Copiar', copied: 'Copiado',
         pinTitle: 'PIN de sesión', pinSub: 'Introduce el código de 6 dígitos de tu iPhone.', pinBtn: 'Conectar', pinErr: 'PIN incorrecto.'
@@ -588,7 +591,7 @@ String buildWebCompanionHtml({
       fr: {
         sub: 'Pont Wi-Fi local', connected: 'Connecté', reconnecting: 'Reconnexion...',
         dropTitle: 'Envoyer vers l’iPhone', dropHint: 'Glissez des photos ou documents sur l’écran ou cliquez',
-        filesLabel: 'Fichiers partagés', items: 'éléments', filesEmpty: 'Aucun fichier partagé.', download: 'Télécharger',
+        filesLabel: 'Fichiers partagés', items: 'éléments', filesEmpty: 'Aucun fichier partagé.', download: 'Télécharger', downloadZip: 'Tout télécharger (ZIP)',
         clipLabel: 'Presse-papiers', clipPlaceholder: 'Collez un lien ou du texte...', clipSend: 'Envoyer vers l’iPhone',
         clipEmpty: 'Presse-papiers vide.', copy: 'Copier', copied: 'Copié',
         pinTitle: 'Code PIN', pinSub: 'Saisissez le code à 6 chiffres affiché sur l’iPhone.', pinBtn: 'Connecter', pinErr: 'PIN incorrect.'
@@ -596,7 +599,7 @@ String buildWebCompanionHtml({
       it: {
         sub: 'Ponte Wi-Fi locale', connected: 'Connesso', reconnecting: 'Riconnessione...',
         dropTitle: 'Invia a iPhone', dropHint: 'Trascina foto o documenti sullo schermo o clicca',
-        filesLabel: 'File condivisi', items: 'elementi', filesEmpty: 'Nessun file condiviso.', download: 'Scarica',
+        filesLabel: 'File condivisi', items: 'elementi', filesEmpty: 'Nessun file condiviso.', download: 'Scarica', downloadZip: 'Scarica tutto (ZIP)',
         clipLabel: 'Appunti in diretta', clipPlaceholder: 'Incolla un link o testo...', clipSend: 'Invia a iPhone',
         clipEmpty: 'Appunti vuoti.', copy: 'Copia', copied: 'Copiato',
         pinTitle: 'PIN di sessione', pinSub: 'Inserisci il codice a 6 cifre mostrato su iPhone.', pinBtn: 'Connetti', pinErr: 'PIN errato.'
@@ -604,7 +607,7 @@ String buildWebCompanionHtml({
       pt: {
         sub: 'Ponte Wi-Fi local', connected: 'Conectado', reconnecting: 'Reconectando...',
         dropTitle: 'Enviar para iPhone', dropHint: 'Arraste fotos ou documentos para a tela ou clique',
-        filesLabel: 'Arquivos compartilhados', items: 'itens', filesEmpty: 'Nenhum arquivo ainda.', download: 'Baixar',
+        filesLabel: 'Arquivos compartilhados', items: 'itens', filesEmpty: 'Nenhum arquivo ainda.', download: 'Baixar', downloadZip: 'Baixar tudo (ZIP)',
         clipLabel: 'Área de transferência', clipPlaceholder: 'Cole um link ou texto...', clipSend: 'Enviar para iPhone',
         clipEmpty: 'Área de transferência vazia.', copy: 'Copiar', copied: 'Copiado',
         pinTitle: 'PIN da sessão', pinSub: 'Digite o código de 6 dígitos do seu iPhone.', pinBtn: 'Conectar', pinErr: 'PIN incorreto.'
@@ -612,7 +615,7 @@ String buildWebCompanionHtml({
       ru: {
         sub: 'Локальный Wi-Fi мост', connected: 'Подключено', reconnecting: 'Переподключение...',
         dropTitle: 'Отправить на iPhone', dropHint: 'Перетащите фото или документы на экран или нажмите',
-        filesLabel: 'Общие файлы', items: 'шт.', filesEmpty: 'Пока нет файлов.', download: 'Скачать',
+        filesLabel: 'Общие файлы', items: 'шт.', filesEmpty: 'Пока нет файлов.', download: 'Скачать', downloadZip: 'Скачать всё (ZIP)',
         clipLabel: 'Живой буфер', clipPlaceholder: 'Вставьте ссылку или текст...', clipSend: 'Отправить на iPhone',
         clipEmpty: 'Буфер пуст.', copy: 'Копировать', copied: 'Скопировано',
         pinTitle: 'PIN-код сессии', pinSub: 'Введите 6-значный код с экрана iPhone.', pinBtn: 'Подключить', pinErr: 'Неверный PIN.'
@@ -620,7 +623,7 @@ String buildWebCompanionHtml({
       ar: {
         sub: 'جسر Wi-Fi محلي', connected: 'متصل', reconnecting: 'جارٍ إعادة الاتصال...',
         dropTitle: 'إرسال إلى iPhone', dropHint: 'اسحب الصور أو المستندات إلى الشاشة أو انقر',
-        filesLabel: 'الملفات المشتركة', items: 'ملف', filesEmpty: 'لا توجد ملفات بعد.', download: 'تنزيل',
+        filesLabel: 'الملفات المشتركة', items: 'ملف', filesEmpty: 'لا توجد ملفات بعد.', download: 'تنزيل', downloadZip: 'تنزيل الكل (ZIP)',
         clipLabel: 'الحافظة المباشرة', clipPlaceholder: 'الصق رابطاً أو نصاً...', clipSend: 'إرسال إلى iPhone',
         clipEmpty: 'الحافظة فارغة.', copy: 'نسخ', copied: 'تم النسخ',
         pinTitle: 'رمز PIN للجلسة', pinSub: 'أدخل الرمز المكون من 6 أرقام على شاشة iPhone.', pinBtn: 'اتصال', pinErr: 'رمز PIN غير صحيح.'
@@ -709,14 +712,20 @@ String buildWebCompanionHtml({
     function renderFiles(files) {
       lastFiles = files || [];
       const list = document.getElementById('fileList');
+      const zipBtn = document.getElementById('zipAllBtn');
+      const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
       document.getElementById('fileCount').textContent = lastFiles.length + ' ' + t('items');
+      if (zipBtn) {
+        zipBtn.textContent = t('downloadZip');
+        zipBtn.href = '/api/files/zip' + q;
+        zipBtn.style.display = lastFiles.length >= 2 ? 'inline-flex' : 'none';
+      }
       if (!lastFiles.length) {
         list.innerHTML = '<div class="empty">' + escapeHtml(t('filesEmpty')) + '</div>';
         return;
       }
       list.innerHTML = lastFiles.map((f) => {
         const dir = f.direction === 'incoming' ? 'PC → iPhone' : 'iPhone → PC';
-        const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
         return '<div class="file-row">'
           + '<div class="file-left">'
           + '<div class="ext-badge">' + escapeHtml(f.extension) + '</div>'
