@@ -23,6 +23,10 @@ class LocalServerService {
   final Set<WebSocket> _sockets = {};
   final Set<WebSocket> _videoSockets = {};
   final Set<WebSocket> _audioSockets = {};
+  final Set<WebSocket> _pcVideoSockets = {};
+  final StreamController<Uint8List> _pcFrameController =
+      StreamController<Uint8List>.broadcast();
+  Uint8List? _latestPcFrame;
   final List<TransferItem> _files = [];
   final List<ClipboardEntry> _clipboard = [];
 
@@ -76,6 +80,9 @@ class LocalServerService {
   bool get isHotspotMode => _isHotspotMode;
   String get serverUrl => 'http://$_localIp:$_activePort';
   int get connectedClients => _sockets.length;
+  bool get isPcCameraLive => _pcVideoSockets.isNotEmpty;
+  Uint8List? get latestPcFrame => _latestPcFrame;
+  Stream<Uint8List> get pcFrameStream => _pcFrameController.stream;
   String? get lastError => _lastError;
   List<TransferItem> get files => List.unmodifiable(_files);
   List<ClipboardEntry> get clipboard => List.unmodifiable(_clipboard);
@@ -214,6 +221,13 @@ class LocalServerService {
       } catch (_) {}
     }
     _videoSockets.clear();
+    for (final socket in _pcVideoSockets.toList()) {
+      try {
+        await socket.close();
+      } catch (_) {}
+    }
+    _pcVideoSockets.clear();
+    _latestPcFrame = null;
     for (final socket in _audioSockets.toList()) {
       try {
         await socket.close();
@@ -413,6 +427,39 @@ class LocalServerService {
           (_) {},
           onDone: () => _videoSockets.remove(socket),
           onError: (_) => _videoSockets.remove(socket),
+        );
+        return;
+      }
+
+      if (path == '/ws/pc-video') {
+        if (!_isAuthorized(req)) {
+          req.response.statusCode = HttpStatus.unauthorized;
+          await req.response.close();
+          return;
+        }
+        final socket = await WebSocketTransformer.upgrade(req);
+        _pcVideoSockets.add(socket);
+        onStateChanged?.call();
+        socket.listen(
+          (data) {
+            if (data is List<int> && data.isNotEmpty) {
+              final bytes = Uint8List.fromList(data);
+              _latestPcFrame = bytes;
+              if (!_pcFrameController.isClosed) {
+                _pcFrameController.add(bytes);
+              }
+            }
+          },
+          onDone: () {
+            _pcVideoSockets.remove(socket);
+            if (_pcVideoSockets.isEmpty) _latestPcFrame = null;
+            onStateChanged?.call();
+          },
+          onError: (_) {
+            _pcVideoSockets.remove(socket);
+            if (_pcVideoSockets.isEmpty) _latestPcFrame = null;
+            onStateChanged?.call();
+          },
         );
         return;
       }

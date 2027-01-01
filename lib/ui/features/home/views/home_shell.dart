@@ -113,7 +113,8 @@ class _HomeShellState extends State<HomeShell> {
                           icon: CupertinoIcons.videocam,
                           label: strings.navCamera,
                           selected: _index == 1,
-                          liveDot: widget.viewModel.cameraService.isLive,
+                          liveDot: widget.viewModel.cameraService.isLive ||
+                              widget.viewModel.isPcCameraLive,
                           onTap: () => setState(() => _index = 1),
                         ),
                         _NavTab(

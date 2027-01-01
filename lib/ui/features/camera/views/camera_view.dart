@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +33,14 @@ class CameraView extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
           children: [
+            // Live PC Webcam Viewer (appears automatically when PC shares its camera)
+            if (viewModel.isPcCameraLive) ...[
+              _PcCameraViewerCard(
+                viewModel: viewModel,
+                strings: strings,
+              ),
+              const SizedBox(height: 16),
+            ],
             if (!isLive) ...[
               SurfaceCard(
                 padding: const EdgeInsets.symmetric(
@@ -357,6 +367,112 @@ class CameraView extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _PcCameraViewerCard extends StatelessWidget {
+  const _PcCameraViewerCard({
+    required this.viewModel,
+    required this.strings,
+  });
+
+  final PortlineViewModel viewModel;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFF3B30),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                strings.isTr ? 'Bilgisayar Kamerası (CANLI)' : 'PC Camera (LIVE)',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: c.ink,
+                ),
+              ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () async {
+                  final ok = await viewModel.savePcCameraSnapshot();
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        ok
+                            ? strings.savedToGallery
+                            : strings.saveToGalleryFailed,
+                      ),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: Icon(
+                  CupertinoIcons.arrow_down_to_line,
+                  size: 15,
+                  color: c.accent,
+                ),
+                label: Text(
+                  strings.saveToGallery,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: c.accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: double.infinity,
+              color: Colors.black,
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: StreamBuilder<Uint8List>(
+                  stream: viewModel.pcFrameStream,
+                  initialData: viewModel.latestPcFrame,
+                  builder: (context, snapshot) {
+                    final bytes = snapshot.data;
+                    if (bytes == null || bytes.isEmpty) {
+                      return const Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      );
+                    }
+                    return Image.memory(
+                      bytes,
+                      gaplessPlayback: true,
+                      fit: BoxFit.contain,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

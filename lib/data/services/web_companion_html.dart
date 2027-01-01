@@ -435,8 +435,7 @@ String buildWebCompanionHtml({
     .pin-error { color: #FF3B30; font-size: 12px; min-height: 18px; margin-bottom: 8px; }
 
     /* Live HD Camera Player */
-    .cam-card { display: none; }
-    .cam-card.active { display: block; }
+    .cam-card { display: block; }
     .cam-viewport {
       position: relative;
       width: 100%;
@@ -445,14 +444,34 @@ String buildWebCompanionHtml({
       overflow: hidden;
       border: 1px solid var(--border);
       aspect-ratio: 16 / 9;
-      display: grid;
+      display: none;
       place-items: center;
+      margin-bottom: 12px;
     }
-    .cam-viewport img {
+    .cam-viewport.active { display: grid; }
+    .cam-viewport img, .cam-viewport video {
       width: 100%;
       height: 100%;
       object-fit: contain;
       display: block;
+    }
+    .pc-cam-help {
+      display: none;
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+    }
+    .pc-cam-help code {
+      font-family: var(--mono);
+      background: var(--surface);
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: var(--ink);
     }
     .cam-live-badge {
       position: absolute;
@@ -577,19 +596,25 @@ String buildWebCompanionHtml({
         <section id="camCard" class="card cam-card">
           <div class="section-label">
             <span id="camLabel">Canlı HD Kamera</span>
-            <span style="font-family:var(--mono);">720p • Wi-Fi</span>
+            <span style="font-family:var(--mono);">iPhone ↔ PC</span>
           </div>
           <div id="camViewport" class="cam-viewport">
             <img id="camImg" alt="Live Camera" />
-            <div class="cam-live-badge"><span class="cam-live-dot"></span>LIVE • HD</div>
+            <div class="cam-live-badge"><span class="cam-live-dot"></span>iPHONE • HD</div>
+          </div>
+          <div id="pcCamViewport" class="cam-viewport">
+            <video id="pcCamVideo" autoplay playsinline muted></video>
+            <div class="cam-live-badge"><span class="cam-live-dot"></span>PC → iPHONE</div>
           </div>
           <div class="cam-controls">
-            <button id="camAudioBtn" class="btn">Ses Aç</button>
-            <button id="camFlipBtn" class="btn">Çevir</button>
-            <button id="camFlashBtn" class="btn">Flaş</button>
-            <button id="camSnapBtn" class="btn btn-primary">HD Fotoğraf Çek</button>
-            <button id="camFsBtn" class="btn" style="margin-left:auto;">Tam Ekran</button>
+            <button id="pcShareCamBtn" class="btn btn-primary">PC Kamerasını iPhone'a Paylaş</button>
+            <button id="camAudioBtn" class="btn" style="display:none;">Ses Aç</button>
+            <button id="camFlipBtn" class="btn" style="display:none;">Çevir</button>
+            <button id="camFlashBtn" class="btn" style="display:none;">Flaş</button>
+            <button id="camSnapBtn" class="btn" style="display:none;">HD Fotoğraf Çek</button>
+            <button id="camFsBtn" class="btn" style="display:none;margin-left:auto;">Tam Ekran</button>
           </div>
+          <div id="pcCamHelp" class="pc-cam-help"></div>
         </section>
 
         <section class="card">
@@ -744,19 +769,28 @@ String buildWebCompanionHtml({
     }
 
     function updateCameraUi(isLive, phoneAudio) {
-      const card = document.getElementById('camCard');
+      const vp = document.getElementById('camViewport');
       const audioBtn = document.getElementById('camAudioBtn');
+      const flipBtn = document.getElementById('camFlipBtn');
+      const flashBtn = document.getElementById('camFlashBtn');
+      const snapBtn = document.getElementById('camSnapBtn');
+      const fsBtn = document.getElementById('camFsBtn');
       const wasLive = camLive;
       camLive = !!isLive;
       camPhoneAudio = !!phoneAudio;
 
+      const showStyle = camLive ? 'inline-flex' : 'none';
+      [audioBtn, flipBtn, flashBtn, snapBtn, fsBtn].forEach((b) => {
+        if (b) b.style.display = showStyle;
+      });
+
       if (camLive) {
-        card.classList.add('active');
+        vp.classList.add('active');
         if (!wasLive || !videoWs) {
           startPcVideo();
         }
       } else {
-        card.classList.remove('active');
+        vp.classList.remove('active');
         if (wasLive) {
           stopPcVideo();
           stopPcAudio();
@@ -775,11 +809,90 @@ String buildWebCompanionHtml({
       }
       const isTr = currentLang === 'tr';
       document.getElementById('camLabel').textContent = isTr ? 'Canlı HD Kamera' : 'Live HD Camera';
-      document.getElementById('camFlipBtn').textContent = isTr ? 'Çevir' : 'Flip';
-      document.getElementById('camFlashBtn').textContent = isTr ? 'Flaş' : 'Flash';
-      document.getElementById('camSnapBtn').textContent = isTr ? 'HD Fotoğraf Çek' : 'Capture HD Photo';
-      document.getElementById('camFsBtn').textContent = isTr ? 'Tam Ekran' : 'Fullscreen';
+      flipBtn.textContent = isTr ? 'Çevir' : 'Flip';
+      flashBtn.textContent = isTr ? 'Flaş' : 'Flash';
+      snapBtn.textContent = isTr ? 'HD Fotoğraf Çek' : 'Capture HD Photo';
+      fsBtn.textContent = isTr ? 'Tam Ekran' : 'Fullscreen';
+      const pcBtn = document.getElementById('pcShareCamBtn');
+      if (pcBtn) {
+        pcBtn.textContent = pcCamSharing
+          ? (isTr ? 'PC Kamerasını Durdur' : 'Stop PC Camera')
+          : (isTr ? "PC Kamerasını iPhone'a Paylaş" : 'Share PC Camera to iPhone');
+      }
     }
+
+    let pcCamSharing = false;
+    let pcCamStream = null;
+    let pcCamWs = null;
+    let pcCamTimer = null;
+
+    async function startSharePcCamera() {
+      const help = document.getElementById('pcCamHelp');
+      help.style.display = 'none';
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const isTr = currentLang === 'tr';
+        const origin = location.origin;
+        help.innerHTML = isTr
+          ? 'Chrome/Edge güvenlik gereği <code>http://</code> adresinde PC kamerasını engeller. 1 kez açmak için yeni sekmede <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code> açın, kutuya <code>' + origin + '</code> yazıp <b>Enabled → Relaunch</b> yapın.'
+          : 'Chrome/Edge blocks PC webcam on <code>http://</code>. To allow once: open <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code>, add <code>' + origin + '</code>, set <b>Enabled → Relaunch</b>.';
+        help.style.display = 'block';
+        return;
+      }
+      try {
+        pcCamStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        const video = document.getElementById('pcCamVideo');
+        video.srcObject = pcCamStream;
+        document.getElementById('pcCamViewport').classList.add('active');
+
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+        const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
+        pcCamWs = new WebSocket(proto + '://' + location.host + '/ws/pc-video' + q);
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        pcCamSharing = true;
+        updateCameraUi(camLive, camPhoneAudio);
+
+        pcCamTimer = setInterval(() => {
+          if (!pcCamSharing || !pcCamWs || pcCamWs.readyState !== 1) return;
+          if (!video.videoWidth || !video.videoHeight) return;
+          canvas.width = Math.min(video.videoWidth, 960);
+          canvas.height = Math.round((canvas.width / video.videoWidth) * video.videoHeight);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            if (blob && pcCamWs && pcCamWs.readyState === 1) {
+              pcCamWs.send(blob);
+            }
+          }, 'image/jpeg', 0.78);
+        }, 80);
+      } catch (err) {
+        help.textContent = (err && err.message) ? err.message : 'Camera access denied';
+        help.style.display = 'block';
+        stopSharePcCamera();
+      }
+    }
+
+    function stopSharePcCamera() {
+      pcCamSharing = false;
+      if (pcCamTimer) { clearInterval(pcCamTimer); pcCamTimer = null; }
+      if (pcCamWs) { try { pcCamWs.close(); } catch (_) {} pcCamWs = null; }
+      if (pcCamStream) {
+        pcCamStream.getTracks().forEach((tr) => tr.stop());
+        pcCamStream = null;
+      }
+      const video = document.getElementById('pcCamVideo');
+      if (video) video.srcObject = null;
+      document.getElementById('pcCamViewport').classList.remove('active');
+      updateCameraUi(camLive, camPhoneAudio);
+    }
+
+    document.getElementById('pcShareCamBtn').addEventListener('click', () => {
+      if (pcCamSharing) stopSharePcCamera();
+      else startSharePcCamera();
+    });
 
     function startPcAudio() {
       stopPcAudio();

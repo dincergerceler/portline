@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -53,7 +54,30 @@ class PortlineViewModel extends ChangeNotifier {
   String get localIp => _serverService.localIp;
   int get activePort => _serverService.activePort;
   bool get isHotspotMode => _serverService.isHotspotMode;
+  bool get isPcCameraLive => _serverService.isPcCameraLive;
+  Uint8List? get latestPcFrame => _serverService.latestPcFrame;
+  Stream<Uint8List> get pcFrameStream => _serverService.pcFrameStream;
   LiveCameraService get cameraService => _cameraService;
+
+  Future<bool> savePcCameraSnapshot() async {
+    final frame = _serverService.latestPcFrame;
+    if (frame == null) return false;
+    try {
+      final hasAccess = await Gal.hasAccess(toAlbum: false);
+      if (!hasAccess) {
+        final granted = await Gal.requestAccess(toAlbum: false);
+        if (!granted) return false;
+      }
+      final tmp = await getTemporaryDirectory();
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final file = File(p.join(tmp.path, 'PC_Camera_$ts.jpg'));
+      await file.writeAsBytes(frame);
+      await Gal.putImage(file.path);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<void> startLiveCamera() async {
     if (!_serverService.isRunning) {
