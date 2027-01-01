@@ -25,7 +25,9 @@
   • ZERO PC INSTALLATION: Open the local address in Chrome, Edge, or any browser — or scan the QR code — and start transferring immediately.
   • WORKS WITHOUT WI-FI (PERSONAL HOTSPOT): No Wi-Fi router around? Turn on iPhone Personal Hotspot and connect your laptop. Transfers stay 100% local and use 0 MB of your mobile data.
   • AUTOMATIC HEIC → JPG FOR WINDOWS: Send iPhone photos as crisp Windows-ready JPGs while preserving EXIF metadata, or keep original files untouched.
-  • ONE-CLICK ZIP DOWNLOAD: Sending 50 vacation photos? Download everything on your PC in one click as a clean ZIP archive.
+  • ONE-CLICK ZIP DOWNLOAD & INSTANT PREVIEW: Preview photos and videos right in your PC browser or download dozens of files in one click as a clean ZIP archive.
+  • SCAN DOCUMENT TO PDF: Snap a receipt, ID, or contract and drop a crisp A4 PDF straight onto your PC screen.
+  • LIVE HD CAMERA TO PC: Stream your iPhone camera directly to your Windows browser over local Wi-Fi — no microphone permission required.
   • LIVE CLIPBOARD BRIDGE: Copy a link, password, or note on your iPhone and paste it instantly on your PC — and vice versa.
   • PRIVATE BY DESIGN: Zero cloud servers, zero tracking, optional 6-digit session PIN lock.
 
@@ -42,7 +44,9 @@
   • BİLGİSAYARA KURULUM YOK: Chrome veya Edge’de ekrandaki adresi açın ya da QR okutun; sürükle-bırak ile anında aktarın.
   • WI-FI OLMADAN DA ÇALIŞIR (HOTSPOT): Wi-Fi olmayan yerde iPhone Kişisel Erişim Noktası’nı açıp laptopu bağlayın — mobil internet paketinizden 0 MB harcar.
   • OTOMATİK HEIC → JPG DÖNÜŞTÜRME: iPhone fotoğraflarını Windows’un anında açacağı yüksek kaliteli JPG formatında gönderin.
-  • TEK TIKLA TOPLU ZIP İNDİRME: Onlarca fotoğrafı PC tarayıcısından tek tıkla ZIP olarak indirin.
+  • TEK TIKLA TOPLU ZIP İNDİRME & ANLIK ÖNİZLEME: Fotoğraf ve videoları PC tarayıcısında tam ekran önizleyin veya onlarca dosyayı tek tıkla ZIP olarak indirin.
+  • BELGE TARA → ANINDA A4 PDF: Fatura, kimlik veya evrak fotoğrafını çekip doğrudan PC ekranına temiz PDF olarak gönderin.
+  • BİLGİSAYARA CANLI HD KAMERA: iPhone kameranızı yerel Wi-Fi üzerinden doğrudan Windows tarayıcısına aktarın (mikrofon izni gerekmez).
   • CANLI PANO KÖPRÜSÜ: Link ve metinleri telefon ile PC arasında anında kopyalayın.
   • %100 GİZLİ: Dosyalarınız hiçbir sunucuya yüklenmez; isteğe bağlı 6 haneli PIN kilidi.
 
