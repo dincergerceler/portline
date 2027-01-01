@@ -18,21 +18,25 @@ import 'web_companion_html.dart';
 typedef ServerStateCallback = void Function();
 typedef RemoteSnapCallback = Future<void> Function();
 
-class IncomingTransferProgress {
-  const IncomingTransferProgress({
+class ActiveTransferProgress {
+  const ActiveTransferProgress({
     required this.fileName,
-    required this.bytesReceived,
+    required this.direction,
+    required this.bytesTransferred,
     required this.totalBytes,
     required this.bytesPerSecond,
+    this.isPreparing = false,
   });
 
   final String fileName;
-  final int bytesReceived;
+  final TransferDirection direction;
+  final int bytesTransferred;
   final int totalBytes;
   final double bytesPerSecond;
+  final bool isPreparing;
 
   double get fraction =>
-      totalBytes > 0 ? (bytesReceived / totalBytes).clamp(0.0, 1.0) : 0.0;
+      totalBytes > 0 ? (bytesTransferred / totalBytes).clamp(0.0, 1.0) : 0.0;
 
   int get percent => (fraction * 100).round();
 
@@ -48,10 +52,21 @@ class IncomingTransferProgress {
 
   int? get etaSeconds {
     if (totalBytes <= 0 || bytesPerSecond <= 1) return null;
-    final remaining = totalBytes - bytesReceived;
+    final remaining = totalBytes - bytesTransferred;
     if (remaining <= 0) return 0;
     return (remaining / bytesPerSecond).ceil();
   }
+
+  Map<String, dynamic> toJson() => {
+        'fileName': fileName,
+        'direction': direction.name,
+        'bytesTransferred': bytesTransferred,
+        'totalBytes': totalBytes,
+        'percent': percent,
+        'bytesPerSecond': bytesPerSecond,
+        'etaSeconds': etaSeconds,
+        'isPreparing': isPreparing,
+      };
 }
 
 class LocalServerService {
@@ -62,7 +77,7 @@ class LocalServerService {
   final StreamController<Uint8List> _pcFrameController =
       StreamController<Uint8List>.broadcast();
   Uint8List? _latestPcFrame;
-  IncomingTransferProgress? _incomingTransfer;
+  ActiveTransferProgress? _activeTransfer;
   final List<TransferItem> _files = [];
   final List<ClipboardEntry> _clipboard = [];
 
@@ -107,7 +122,25 @@ class LocalServerService {
   bool get isPcCameraLive => _pcVideoSockets.isNotEmpty;
   Uint8List? get latestPcFrame => _latestPcFrame;
   Stream<Uint8List> get pcFrameStream => _pcFrameController.stream;
-  IncomingTransferProgress? get incomingTransfer => _incomingTransfer;
+  ActiveTransferProgress? get activeTransfer => _activeTransfer;
+
+  void setActiveTransfer(ActiveTransferProgress? progress) {
+    _activeTransfer = progress;
+    _broadcastProgress(progress);
+    onStateChanged?.call();
+  }
+
+  void _broadcastProgress(ActiveTransferProgress? progress) {
+    if (_sockets.isEmpty) return;
+    final payload = jsonEncode({'activeTransfer': progress?.toJson()});
+    for (final socket in _sockets.toList()) {
+      try {
+        socket.add(payload);
+      } catch (_) {
+        _sockets.remove(socket);
+      }
+    }
+  }
   String? get lastError => _lastError;
   List<TransferItem> get files => List.unmodifiable(_files);
   List<ClipboardEntry> get clipboard => List.unmodifiable(_clipboard);
@@ -728,6 +761,44 @@ class LocalServerService {
         }
 
         req.response.headers.contentLength = fileLength;
+        // Track live outgoing download progress for non-inline downloads so BOTH
+        // iPhone and PC see real-time speed & ETA while pulling files from iPhone.
+        if (!isInline && fileLength > 0) {
+          final sw = Stopwatch()..start();
+          var sentBytes = 0;
+          var lastNotifyMs = 0;
+          setActiveTransfer(ActiveTransferProgress(
+            fileName: match.name,
+            direction: TransferDirection.outgoing,
+            bytesTransferred: 0,
+            totalBytes: fileLength,
+            bytesPerSecond: 0,
+          ));
+          try {
+            await for (final chunk in file.openRead()) {
+              req.response.add(chunk);
+              sentBytes += chunk.length;
+              final elapsedMs = sw.elapsedMilliseconds;
+              if (elapsedMs - lastNotifyMs >= 150) {
+                lastNotifyMs = elapsedMs;
+                final bps =
+                    elapsedMs > 0 ? (sentBytes * 1000.0 / elapsedMs) : 0.0;
+                setActiveTransfer(ActiveTransferProgress(
+                  fileName: match.name,
+                  direction: TransferDirection.outgoing,
+                  bytesTransferred: sentBytes,
+                  totalBytes: fileLength,
+                  bytesPerSecond: bps,
+                ));
+              }
+            }
+            await req.response.close();
+          } finally {
+            sw.stop();
+            setActiveTransfer(null);
+          }
+          return;
+        }
         await file.openRead().pipe(req.response);
         return;
       }
@@ -759,13 +830,13 @@ class LocalServerService {
         var lastNotifyMs = 0;
         var totalBytes = 0;
         var completed = false;
-        _incomingTransfer = IncomingTransferProgress(
+        setActiveTransfer(ActiveTransferProgress(
           fileName: safeName,
-          bytesReceived: 0,
+          direction: TransferDirection.incoming,
+          bytesTransferred: 0,
           totalBytes: expectedTotal,
           bytesPerSecond: 0,
-        );
-        onStateChanged?.call();
+        ));
         try {
           await for (final chunk in req) {
             await raf.writeFrom(chunk);
@@ -774,20 +845,19 @@ class LocalServerService {
             if (elapsedMs - lastNotifyMs >= 150) {
               lastNotifyMs = elapsedMs;
               final bps = elapsedMs > 0 ? (totalBytes * 1000.0 / elapsedMs) : 0.0;
-              _incomingTransfer = IncomingTransferProgress(
+              setActiveTransfer(ActiveTransferProgress(
                 fileName: safeName,
-                bytesReceived: totalBytes,
+                direction: TransferDirection.incoming,
+                bytesTransferred: totalBytes,
                 totalBytes: expectedTotal,
                 bytesPerSecond: bps,
-              );
-              onStateChanged?.call();
+              ));
             }
           }
           await raf.flush();
           completed = expectedTotal <= 0 || totalBytes >= expectedTotal;
         } finally {
           sw.stop();
-          _incomingTransfer = null;
           await raf.close();
           if (!completed) {
             try {
@@ -796,7 +866,7 @@ class LocalServerService {
               }
             } catch (_) {}
           }
-          onStateChanged?.call();
+          setActiveTransfer(null);
         }
 
         if (!completed) {

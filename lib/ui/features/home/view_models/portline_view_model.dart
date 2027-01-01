@@ -58,8 +58,7 @@ class PortlineViewModel extends ChangeNotifier {
   bool get isPcCameraLive => _serverService.isPcCameraLive;
   Uint8List? get latestPcFrame => _serverService.latestPcFrame;
   Stream<Uint8List> get pcFrameStream => _serverService.pcFrameStream;
-  IncomingTransferProgress? get incomingTransfer =>
-      _serverService.incomingTransfer;
+  ActiveTransferProgress? get activeTransfer => _serverService.activeTransfer;
   LiveCameraService get cameraService => _cameraService;
 
   Future<bool> savePcCameraSnapshot() async {
@@ -279,9 +278,13 @@ class PortlineViewModel extends ChangeNotifier {
       await _serverService.start(_settings);
       await _syncWakelock();
     }
-    final prepared = await _prepareOutgoingFiles(selected);
-    await _serverService.addOutgoingFiles(prepared);
-    return prepared.length;
+    try {
+      final prepared = await _prepareOutgoingFiles(selected);
+      await _serverService.addOutgoingFiles(prepared);
+      return prepared.length;
+    } finally {
+      _serverService.setActiveTransfer(null);
+    }
   }
 
   /// Converts HEIC/HEIF photos to high-quality JPG on iOS/Android when
@@ -295,7 +298,16 @@ class PortlineViewModel extends ChangeNotifier {
     final result = <File>[];
     final tempDir = await getTemporaryDirectory();
 
-    for (final file in files) {
+    for (var i = 0; i < files.length; i++) {
+      final file = files[i];
+      _serverService.setActiveTransfer(ActiveTransferProgress(
+        fileName: p.basename(file.path),
+        direction: TransferDirection.outgoing,
+        bytesTransferred: i + 1,
+        totalBytes: files.length,
+        bytesPerSecond: 0,
+        isPreparing: true,
+      ));
       final ext = p.extension(file.path).toLowerCase();
       if (ext == '.heic' || ext == '.heif') {
         try {

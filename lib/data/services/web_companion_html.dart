@@ -752,6 +752,15 @@ String buildWebCompanionHtml({
       </div>
 
       <div class="right-col">
+        <section id="liveTransferCard" class="card" style="display:none;border-color:var(--accent);">
+          <div class="section-label" style="margin-bottom:8px;">
+            <span id="liveTransferDir" style="color:var(--accent);">Aktarım Sürüyor</span>
+            <span id="liveTransferMetric" style="font-family:var(--mono);color:var(--accent);">0%</span>
+          </div>
+          <div id="liveTransferName" class="file-name" style="margin-bottom:10px;"></div>
+          <div class="progress-bar"><div id="liveTransferFill" class="progress-fill"></div></div>
+        </section>
+
         <section id="camCard" class="card cam-card">
           <div class="section-label">
             <span id="camLabel">Canlı HD Kamera</span>
@@ -1504,6 +1513,35 @@ String buildWebCompanionHtml({
       }
     });
 
+    function updateLiveTransferCard(tr) {
+      const card = document.getElementById('liveTransferCard');
+      if (!card) return;
+      if (!tr) {
+        card.style.display = 'none';
+        return;
+      }
+      const isTr = currentLang === 'tr';
+      const dir = tr.direction === 'incoming' ? 'PC → iPhone' : 'iPhone → PC';
+      document.getElementById('liveTransferDir').textContent =
+        dir + ' • ' + (tr.isPreparing
+          ? (isTr ? 'Hazırlanıyor' : 'Preparing')
+          : (isTr ? 'Canlı Aktarım' : 'Live Transfer'));
+      document.getElementById('liveTransferName').textContent = tr.fileName || '';
+      const pct = tr.percent || 0;
+      document.getElementById('liveTransferFill').style.width = pct + '%';
+      if (tr.isPreparing) {
+        document.getElementById('liveTransferMetric').textContent =
+          (tr.bytesTransferred || 0) + ' / ' + (tr.totalBytes || 0);
+      } else {
+        const eta = (tr.etaSeconds && tr.etaSeconds > 0)
+          ? ' • ' + formatEta(tr.etaSeconds)
+          : '';
+        document.getElementById('liveTransferMetric').textContent =
+          pct + '% • ' + formatSpeed(tr.bytesPerSecond || 0) + eta;
+      }
+      card.style.display = 'block';
+    }
+
     function connectWs() {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
@@ -1537,6 +1575,9 @@ String buildWebCompanionHtml({
           if (msg.action === 'stopPcCamera') {
             stopSharePcCamera();
             return;
+          }
+          if ('activeTransfer' in msg) {
+            updateLiveTransferCard(msg.activeTransfer);
           }
           if (msg.lang || msg.deviceName) applyLanguage(msg.lang, msg.deviceName);
           if (typeof msg.cameraLive === 'boolean') {

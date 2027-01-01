@@ -187,7 +187,16 @@ class TransferView extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
+
+        // Live Bidirectional Transfer Progress Banner (immediately visible at top)
+        if (viewModel.activeTransfer != null) ...[
+          _ActiveTransferBanner(
+            progress: viewModel.activeTransfer!,
+            strings: strings,
+          ),
+          const SizedBox(height: 14),
+        ],
 
         // 2. Interactive Laptop Hardware Stage — tap screen center to attach & send!
         LaptopDropStage(
@@ -199,15 +208,6 @@ class TransferView extends StatelessWidget {
         ),
 
         const SizedBox(height: 16),
-
-        // Live Incoming Transfer Speed & ETA Banner
-        if (viewModel.incomingTransfer != null) ...[
-          _IncomingSpeedBanner(
-            progress: viewModel.incomingTransfer!,
-            strings: strings,
-          ),
-          const SizedBox(height: 16),
-        ],
 
         // 3. Compact Action Bar (Paperclip Attach, Send Clipboard, Power)
         Row(
@@ -923,8 +923,8 @@ class _PowerToggleButton extends StatelessWidget {
   }
 }
 
-class _IncomingSpeedBanner extends StatelessWidget {
-  const _IncomingSpeedBanner({
+class _ActiveTransferBanner extends StatelessWidget {
+  const _ActiveTransferBanner({
     required this.progress,
     required this.strings,
   });
@@ -948,10 +948,20 @@ class _IncomingSpeedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final isIncoming = progress.direction == TransferDirection.incoming;
+    final isPreparing = progress.isPreparing as bool;
     final eta = progress.etaSeconds as int?;
     final etaText = eta != null && eta > 0
         ? ' • ${_formatEta(eta, strings.isTr)}'
         : '';
+    final dirLabel = isIncoming
+        ? (strings.isTr ? 'PC → iPhone' : 'PC → iPhone')
+        : (strings.isTr ? 'iPhone → PC' : 'iPhone → PC');
+    final rightMetric = isPreparing
+        ? (strings.isTr
+            ? 'Hazırlanıyor ${progress.bytesTransferred}/${progress.totalBytes}'
+            : 'Preparing ${progress.bytesTransferred}/${progress.totalBytes}')
+        : '${progress.percent}% • ${progress.formattedSpeed}$etaText';
 
     return SurfaceCard(
       padding: const EdgeInsets.all(14),
@@ -961,14 +971,16 @@ class _IncomingSpeedBanner extends StatelessWidget {
           Row(
             children: [
               Icon(
-                CupertinoIcons.arrow_down_circle_fill,
+                isIncoming
+                    ? CupertinoIcons.arrow_down_circle_fill
+                    : CupertinoIcons.arrow_up_circle_fill,
                 size: 18,
                 color: c.accent,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${strings.receivingLabel}: ${progress.fileName}',
+                  '$dirLabel • ${progress.fileName}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -978,20 +990,20 @@ class _IncomingSpeedBanner extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                '${progress.percent}% • ${progress.formattedSpeed}$etaText',
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: c.accent,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
+          Text(
+            rightMetric,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: c.accent,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
