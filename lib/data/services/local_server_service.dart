@@ -18,22 +18,57 @@ import 'web_companion_html.dart';
 typedef ServerStateCallback = void Function();
 typedef RemoteSnapCallback = Future<void> Function();
 
+class IncomingTransferProgress {
+  const IncomingTransferProgress({
+    required this.fileName,
+    required this.bytesReceived,
+    required this.totalBytes,
+    required this.bytesPerSecond,
+  });
+
+  final String fileName;
+  final int bytesReceived;
+  final int totalBytes;
+  final double bytesPerSecond;
+
+  double get fraction =>
+      totalBytes > 0 ? (bytesReceived / totalBytes).clamp(0.0, 1.0) : 0.0;
+
+  int get percent => (fraction * 100).round();
+
+  String get formattedSpeed {
+    if (bytesPerSecond >= 1024 * 1024) {
+      return '${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+    }
+    if (bytesPerSecond >= 1024) {
+      return '${(bytesPerSecond / 1024).toStringAsFixed(0)} KB/s';
+    }
+    return '${bytesPerSecond.toStringAsFixed(0)} B/s';
+  }
+
+  int? get etaSeconds {
+    if (totalBytes <= 0 || bytesPerSecond <= 1) return null;
+    final remaining = totalBytes - bytesReceived;
+    if (remaining <= 0) return 0;
+    return (remaining / bytesPerSecond).ceil();
+  }
+}
+
 class LocalServerService {
   HttpServer? _server;
   final Set<WebSocket> _sockets = {};
   final Set<WebSocket> _videoSockets = {};
-  final Set<WebSocket> _audioSockets = {};
   final Set<WebSocket> _pcVideoSockets = {};
   final StreamController<Uint8List> _pcFrameController =
       StreamController<Uint8List>.broadcast();
   Uint8List? _latestPcFrame;
+  IncomingTransferProgress? _incomingTransfer;
   final List<TransferItem> _files = [];
   final List<ClipboardEntry> _clipboard = [];
 
   AppSettings _settings = const AppSettings();
   LiveCameraService? _cameraService;
   StreamSubscription<Uint8List>? _videoBroadcastSub;
-  StreamSubscription<Uint8List>? _audioBroadcastSub;
   RemoteSnapCallback? onRemoteSnapRequested;
   Uint8List? _appIconBytes;
   String _localIp = '127.0.0.1';
@@ -56,17 +91,6 @@ class LocalServerService {
         }
       }
     });
-    _audioBroadcastSub?.cancel();
-    _audioBroadcastSub = camera.audioStream.listen((pcmChunk) {
-      if (_audioSockets.isEmpty) return;
-      for (final ws in _audioSockets.toList()) {
-        try {
-          ws.add(pcmChunk);
-        } catch (_) {
-          _audioSockets.remove(ws);
-        }
-      }
-    });
     camera.addListener(_broadcastState);
   }
 
@@ -83,6 +107,7 @@ class LocalServerService {
   bool get isPcCameraLive => _pcVideoSockets.isNotEmpty;
   Uint8List? get latestPcFrame => _latestPcFrame;
   Stream<Uint8List> get pcFrameStream => _pcFrameController.stream;
+  IncomingTransferProgress? get incomingTransfer => _incomingTransfer;
   String? get lastError => _lastError;
   List<TransferItem> get files => List.unmodifiable(_files);
   List<ClipboardEntry> get clipboard => List.unmodifiable(_clipboard);
@@ -228,12 +253,6 @@ class LocalServerService {
     }
     _pcVideoSockets.clear();
     _latestPcFrame = null;
-    for (final socket in _audioSockets.toList()) {
-      try {
-        await socket.close();
-      } catch (_) {}
-    }
-    _audioSockets.clear();
     if (_server != null) {
       await _server!.close(force: true);
       _server = null;
@@ -369,13 +388,39 @@ class LocalServerService {
         return;
       }
 
+      if (path == '/manifest.json' && req.method == 'GET') {
+        req.response.headers.set(
+          HttpHeaders.contentTypeHeader,
+          'application/manifest+json; charset=utf-8',
+        );
+        req.response.write(jsonEncode({
+          'name': 'Portline — ${_settings.deviceName}',
+          'short_name': 'Portline',
+          'description':
+              'Local Wi-Fi bridge between iPhone and Windows. Zero cloud, original quality.',
+          'start_url': '/',
+          'display': 'standalone',
+          'background_color': '#F2F2F7',
+          'theme_color': '#007AFF',
+          'icons': [
+            {
+              'src': '/favicon.png',
+              'sizes': '512x512',
+              'type': 'image/png',
+              'purpose': 'any maskable',
+            },
+          ],
+        }));
+        await req.response.close();
+        return;
+      }
+
       if (path == '/api/info' && req.method == 'GET') {
         await _sendJson(req, {
           'deviceName': _settings.deviceName,
           'pinRequired': _settings.pinEnabled,
           'lang': AppStrings.resolveLanguageCode(_settings.languageCode),
           'cameraLive': _cameraService?.isLive ?? false,
-          'cameraAudio': _cameraService?.audioEnabled ?? false,
           'cameraFlash': _cameraService?.flashOn ?? false,
           'cameraFront': _cameraService?.isFrontCamera ?? false,
           'camCallbacks': _cameraService?.callbackCount ?? 0,
@@ -484,22 +529,6 @@ class LocalServerService {
         return;
       }
 
-      if (path == '/ws/audio') {
-        if (!_isAuthorized(req)) {
-          req.response.statusCode = HttpStatus.unauthorized;
-          await req.response.close();
-          return;
-        }
-        final socket = await WebSocketTransformer.upgrade(req);
-        _audioSockets.add(socket);
-        socket.listen(
-          (_) {},
-          onDone: () => _audioSockets.remove(socket),
-          onError: (_) => _audioSockets.remove(socket),
-        );
-        return;
-      }
-
       if (path == '/api/camera/frame' && req.method == 'GET') {
         if (!_isAuthorized(req)) {
           req.response.statusCode = HttpStatus.unauthorized;
@@ -579,8 +608,6 @@ class LocalServerService {
             await cam.flipCamera();
           } else if (action == 'flash') {
             await cam.toggleFlash();
-          } else if (action == 'toggleAudio') {
-            await cam.toggleAudio();
           } else if (action == 'stop') {
             await cam.stopLive();
           } else if (action == 'snap' && onRemoteSnapRequested != null) {
@@ -648,15 +675,40 @@ class LocalServerService {
           await req.response.close();
           return;
         }
+        final fileLength = await file.length();
+        final isInline = req.uri.queryParameters['inline'] == '1';
         req.response.headers.set(
           HttpHeaders.contentTypeHeader,
           match.mimeType,
         );
+        req.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
         req.response.headers.set(
           'Content-Disposition',
-          'attachment; filename*=UTF-8\'\'${Uri.encodeComponent(match.name)}',
+          '${isInline ? 'inline' : 'attachment'}; filename*=UTF-8\'\'${Uri.encodeComponent(match.name)}',
         );
-        req.response.headers.contentLength = await file.length();
+
+        final rangeHeader = req.headers.value(HttpHeaders.rangeHeader);
+        if (rangeHeader != null &&
+            rangeHeader.startsWith('bytes=') &&
+            fileLength > 0) {
+          final parts = rangeHeader.substring(6).split('-');
+          final start = int.tryParse(parts[0]) ?? 0;
+          final parsedEnd = parts.length > 1 && parts[1].isNotEmpty
+              ? int.tryParse(parts[1])
+              : null;
+          final end = (parsedEnd ?? (fileLength - 1)).clamp(start, fileLength - 1);
+          final chunkLength = end - start + 1;
+          req.response.statusCode = HttpStatus.partialContent;
+          req.response.headers.set(
+            HttpHeaders.contentRangeHeader,
+            'bytes $start-$end/$fileLength',
+          );
+          req.response.headers.contentLength = chunkLength;
+          await file.openRead(start, end + 1).pipe(req.response);
+          return;
+        }
+
+        req.response.headers.contentLength = fileLength;
         await file.openRead().pipe(req.response);
         return;
       }
@@ -683,15 +735,40 @@ class LocalServerService {
 
         final outFile = File(targetPath);
         final raf = await outFile.open(mode: FileMode.write);
+        final expectedTotal = req.contentLength > 0 ? req.contentLength : 0;
+        final sw = Stopwatch()..start();
+        var lastNotifyMs = 0;
         var totalBytes = 0;
+        _incomingTransfer = IncomingTransferProgress(
+          fileName: safeName,
+          bytesReceived: 0,
+          totalBytes: expectedTotal,
+          bytesPerSecond: 0,
+        );
+        onStateChanged?.call();
         try {
           await for (final chunk in req) {
             await raf.writeFrom(chunk);
             totalBytes += chunk.length;
+            final elapsedMs = sw.elapsedMilliseconds;
+            if (elapsedMs - lastNotifyMs >= 150) {
+              lastNotifyMs = elapsedMs;
+              final bps = elapsedMs > 0 ? (totalBytes * 1000.0 / elapsedMs) : 0.0;
+              _incomingTransfer = IncomingTransferProgress(
+                fileName: safeName,
+                bytesReceived: totalBytes,
+                totalBytes: expectedTotal,
+                bytesPerSecond: bps,
+              );
+              onStateChanged?.call();
+            }
           }
           await raf.flush();
         } finally {
+          sw.stop();
+          _incomingTransfer = null;
           await raf.close();
+          onStateChanged?.call();
         }
 
         final item = TransferItem(
@@ -761,7 +838,6 @@ class LocalServerService {
       'lang': AppStrings.resolveLanguageCode(_settings.languageCode),
       'deviceName': _settings.deviceName,
       'cameraLive': _cameraService?.isLive ?? false,
-      'cameraAudio': _cameraService?.audioEnabled ?? false,
       'cameraFlash': _cameraService?.flashOn ?? false,
       'cameraFront': _cameraService?.isFrontCamera ?? false,
       'files': _files.map((e) => e.toJson()).toList(),

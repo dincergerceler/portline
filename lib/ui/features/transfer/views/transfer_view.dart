@@ -200,6 +200,15 @@ class TransferView extends StatelessWidget {
 
         const SizedBox(height: 16),
 
+        // Live Incoming Transfer Speed & ETA Banner
+        if (viewModel.incomingTransfer != null) ...[
+          _IncomingSpeedBanner(
+            progress: viewModel.incomingTransfer!,
+            strings: strings,
+          ),
+          const SizedBox(height: 16),
+        ],
+
         // 3. Compact Action Bar (Paperclip Attach, Send Clipboard, Power)
         Row(
           children: [
@@ -301,6 +310,7 @@ class TransferView extends StatelessWidget {
                 return _TransferRow(
                   item: item,
                   strings: strings,
+                  onPreviewImage: () => _showImagePreview(context, item),
                   onOpenActions: (btnCtx) => _showFileActionsSheet(btnCtx, item),
                   onDelete: () => viewModel.removeFile(item.id),
                 );
@@ -366,6 +376,16 @@ class TransferView extends StatelessWidget {
                 onTap: () async {
                   Navigator.of(ctx).pop();
                   await viewModel.capturePhoto();
+                },
+              ),
+              const SizedBox(height: 10),
+              _AttachOptionTile(
+                icon: CupertinoIcons.doc_text_viewfinder,
+                title: strings.attachScanPdf,
+                subtitle: strings.attachScanPdfSub,
+                onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await viewModel.scanDocumentToPdf();
                 },
               ),
               const SizedBox(height: 10),
@@ -510,6 +530,60 @@ class TransferView extends StatelessWidget {
     await Share.shareXFiles(
       [XFile(item.path)],
       sharePositionOrigin: origin,
+    );
+  }
+
+  void _showImagePreview(BuildContext context, TransferItem item) {
+    final file = File(item.path);
+    if (!file.existsSync()) return;
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(
+                        CupertinoIcons.xmark_circle_fill,
+                        color: Colors.white70,
+                        size: 26,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  child: Center(
+                    child: Image.file(file, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -830,16 +904,91 @@ class _PowerToggleButton extends StatelessWidget {
   }
 }
 
+class _IncomingSpeedBanner extends StatelessWidget {
+  const _IncomingSpeedBanner({
+    required this.progress,
+    required this.strings,
+  });
+
+  final dynamic progress;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final eta = progress.etaSeconds as int?;
+    final etaText = eta != null && eta > 0
+        ? ' • $eta ${strings.isTr ? 'sn' : 's'}'
+        : '';
+
+    return SurfaceCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                CupertinoIcons.arrow_down_circle_fill,
+                size: 18,
+                color: c.accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${strings.receivingLabel}: ${progress.fileName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.ink,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${progress.percent}% • ${progress.formattedSpeed}$etaText',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: c.accent,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: (progress.totalBytes as int) > 0
+                  ? (progress.fraction as double)
+                  : null,
+              minHeight: 5,
+              backgroundColor: c.surfaceAlt,
+              valueColor: AlwaysStoppedAnimation<Color>(c.accent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TransferRow extends StatelessWidget {
   const _TransferRow({
     required this.item,
     required this.strings,
+    required this.onPreviewImage,
     required this.onOpenActions,
     required this.onDelete,
   });
 
   final TransferItem item;
   final AppStrings strings;
+  final VoidCallback onPreviewImage;
   final ValueChanged<BuildContext> onOpenActions;
   final VoidCallback onDelete;
 
@@ -847,6 +996,9 @@ class _TransferRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final isIncoming = item.direction == TransferDirection.incoming;
+    final isImage = item.mimeType.startsWith('image/');
+    final localFile = File(item.path);
+    final hasImageThumb = isImage && localFile.existsSync();
 
     return Builder(
       builder: (rowCtx) => InkWell(
@@ -855,26 +1007,41 @@ class _TransferRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isIncoming ? c.accentSoft : c.surfaceAlt,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  item.extension.length > 4
-                      ? item.extension.substring(0, 4)
-                      : item.extension,
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: isIncoming ? c.accent : c.ink,
+              if (hasImageThumb)
+                GestureDetector(
+                  onTap: onPreviewImage,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: Image.file(
+                      localFile,
+                      width: 44,
+                      height: 44,
+                      cacheWidth: 120,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: 44,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isIncoming ? c.accentSoft : c.surfaceAlt,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    item.extension.length > 4
+                        ? item.extension.substring(0, 4)
+                        : item.extension,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: isIncoming ? c.accent : c.ink,
+                    ),
                   ),
                 ),
-              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

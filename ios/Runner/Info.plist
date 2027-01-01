@@ -34,9 +34,7 @@
 		<string>_portline._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Portline needs camera access so you can stream live HD video or take photos to send directly to your computer.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Portline needs microphone access so you can stream live audio alongside your camera feed when audio is enabled.</string>
+	<string>Portline needs camera access so you can stream live HD video, scan documents to PDF, or take photos to send directly to your computer.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Portline needs access to your photo library so you can send photos and videos to your computer in original quality.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

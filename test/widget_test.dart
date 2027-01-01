@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:portline/data/services/document_pdf_service.dart';
 import 'package:portline/data/services/live_camera_service.dart';
 import 'package:portline/data/services/local_server_service.dart';
 import 'package:portline/domain/models/app_settings.dart';
@@ -111,10 +112,36 @@ void main() {
       // ZIP magic header 'PK'
       expect(zipBytes[0], 0x50);
       expect(zipBytes[1], 0x4B);
+
+      // 5. PWA manifest endpoint returns valid JSON
+      final manReq =
+          await client.get('127.0.0.1', server.activePort, '/manifest.json');
+      final manRes = await manReq.close();
+      expect(manRes.statusCode, HttpStatus.ok);
+      final manJson =
+          jsonDecode(await utf8.decoder.bind(manRes).join()) as Map<String, dynamic>;
+      expect(manJson['short_name'], 'Portline');
+      expect(manJson['display'], 'standalone');
+
       await tempDir.delete(recursive: true);
     } finally {
       client.close(force: true);
       await server.stop(notify: false);
     }
+  });
+
+  test('DocumentPdfService builds valid PDF 1.4 from JPEG bytes', () {
+    const width = 20;
+    const height = 16;
+    final bgra = Uint8List(width * height * 4)..fillRange(0, width * height * 4, 220);
+    final jpeg = encodeBgraToJpeg(bgra, width, height, width * 4);
+    expect(jpeg, isNotNull);
+
+    final pdf = DocumentPdfService.buildPdfBytesFromImage(jpeg!);
+    expect(pdf, isNotNull);
+    final header = ascii.decode(pdf!.sublist(0, 8));
+    final tail = ascii.decode(pdf.sublist(pdf.length - 6));
+    expect(header, '%PDF-1.4');
+    expect(tail.trim(), '%%EOF');
   });
 }

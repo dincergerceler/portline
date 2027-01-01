@@ -15,6 +15,9 @@ String buildWebCompanionHtml({
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#007AFF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/favicon.png" />
   <title>Portline — $safeDevice</title>
@@ -72,6 +75,105 @@ String buildWebCompanionHtml({
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600;
       color: var(--ink);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pwa-tip {
+      display: none;
+      margin: -14px 0 20px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+    }
+    .pwa-tip b { color: var(--ink); }
+    .file-thumb-wrap {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      overflow: hidden;
+      flex-shrink: 0;
+      position: relative;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .file-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .video-thumb-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      background: #1C1C1E;
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      border: 1px solid var(--border);
+    }
+    .file-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 12, 14, 0.92);
+      backdrop-filter: blur(8px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 80;
+      padding: 20px;
+      gap: 14px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-top {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #FFFFFF;
+    }
+    .lightbox-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lightbox-body {
+      max-width: 94vw;
+      max-height: 78vh;
+      display: grid;
+      place-items: center;
+    }
+    .lightbox-body img,
+    .lightbox-body video {
+      max-width: 94vw;
+      max-height: 78vh;
+      border-radius: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      background: #000;
     }
     .led { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
     .led.offline { background: #FF3B30; }
@@ -553,11 +655,15 @@ String buildWebCompanionHtml({
           <div id="brandSub" class="brand-sub">$safeDevice • Yerel Wi-Fi Köprüsü</div>
         </div>
       </div>
-      <div class="status-pill">
-        <span id="statusLed" class="led"></span>
-        <span id="statusText">Bağlantı Aktif</span>
+      <div class="header-actions">
+        <button id="pwaInstallBtn" class="btn" type="button">Masaüstüne Ekle</button>
+        <div class="status-pill">
+          <span id="statusLed" class="led"></span>
+          <span id="statusText">Bağlantı Aktif</span>
+        </div>
       </div>
     </header>
+    <div id="pwaTip" class="pwa-tip"></div>
 
     <div class="grid">
       <div class="iphone-stage">
@@ -637,7 +743,6 @@ String buildWebCompanionHtml({
           </div>
           <div class="cam-controls">
             <button id="pcShareCamBtn" class="btn btn-primary">PC Kamerasını iPhone'a Paylaş</button>
-            <button id="camAudioBtn" class="btn" style="display:none;">Ses Aç</button>
             <button id="camFlipBtn" class="btn" style="display:none;">Çevir</button>
             <button id="camRotateBtn" class="btn" style="display:none;">Döndür</button>
             <button id="camFlashBtn" class="btn" style="display:none;">Flaş</button>
@@ -676,6 +781,17 @@ String buildWebCompanionHtml({
         </section>
       </div>
     </div>
+  </div>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
+    <div class="lightbox-top">
+      <div id="lightboxTitle" class="lightbox-title"></div>
+      <div style="display:flex;gap:8px;">
+        <a id="lightboxDownload" class="btn btn-primary" download>Download</a>
+        <button id="lightboxClose" class="btn" type="button">✕</button>
+      </div>
+    </div>
+    <div id="lightboxBody" class="lightbox-body"></div>
   </div>
 
   <script>
@@ -761,13 +877,30 @@ String buildWebCompanionHtml({
     let wsOpen = false;
     let pollTimer = null;
     let camLive = false;
-    let camPhoneAudio = false;
-    let pcAudioListening = false;
     let videoWs = null;
     let lastBlobUrl = null;
-    let audioWs = null;
-    let audioCtx = null;
-    let audioNextTime = 0;
+    let deferredPwaPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+    });
+
+    document.getElementById('pwaInstallBtn').addEventListener('click', async () => {
+      const tip = document.getElementById('pwaTip');
+      if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        await deferredPwaPrompt.userChoice;
+        deferredPwaPrompt = null;
+        tip.style.display = 'none';
+        return;
+      }
+      const isTr = currentLang === 'tr';
+      tip.innerHTML = isTr
+        ? '<b>Windows Masaüstüne Uygulama Olarak Ekle:</b> Tarayıcının sağ üstündeki <b>⋮</b> menüsüne tıklayın → <b>Yayınla, kaydet ve paylaş</b> → <b>Sayfayı uygulama olarak yükle</b> (veya <b>Kısayol oluştur</b>) seçeneğine tıklayın. Artık Portline masaüstünüzden tek tıkla uygulama gibi açılır.'
+        : '<b>Install Portline as a Desktop App:</b> Open the browser menu (<b>⋮</b>) → <b>Cast, save, and share</b> → <b>Install page as app</b> (or <b>Create shortcut</b>). Portline will open directly from your Windows desktop like a native app.';
+      tip.style.display = tip.style.display === 'block' ? 'none' : 'block';
+    });
 
     function startPcVideo() {
       stopPcVideo();
@@ -800,9 +933,8 @@ String buildWebCompanionHtml({
       if (img) img.removeAttribute('src');
     }
 
-    function updateCameraUi(isLive, phoneAudio) {
+    function updateCameraUi(isLive) {
       const vp = document.getElementById('camViewport');
-      const audioBtn = document.getElementById('camAudioBtn');
       const flipBtn = document.getElementById('camFlipBtn');
       const rotBtn = document.getElementById('camRotateBtn');
       const flashBtn = document.getElementById('camFlashBtn');
@@ -811,10 +943,9 @@ String buildWebCompanionHtml({
       const fsBtn = document.getElementById('camFsBtn');
       const wasLive = camLive;
       camLive = !!isLive;
-      camPhoneAudio = !!phoneAudio;
 
       const showStyle = camLive ? 'inline-flex' : 'none';
-      [audioBtn, flipBtn, rotBtn, flashBtn, snapBtn, stopPhoneBtn, fsBtn].forEach((b) => {
+      [flipBtn, rotBtn, flashBtn, snapBtn, stopPhoneBtn, fsBtn].forEach((b) => {
         if (b) b.style.display = showStyle;
       });
 
@@ -827,20 +958,9 @@ String buildWebCompanionHtml({
         vp.classList.remove('active');
         if (wasLive) {
           stopPcVideo();
-          stopPcAudio();
         }
       }
 
-      if (audioBtn) {
-        const isTr = currentLang === 'tr';
-        if (pcAudioListening) {
-          audioBtn.textContent = isTr ? 'Sesi Kapat' : 'Mute';
-          audioBtn.classList.add('btn-active');
-        } else {
-          audioBtn.textContent = isTr ? 'Ses Aç' : 'Unmute';
-          audioBtn.classList.remove('btn-active');
-        }
-      }
       const isTr = currentLang === 'tr';
       document.getElementById('camLabel').textContent = isTr ? 'Canlı HD Kamera' : 'Live HD Camera';
       flipBtn.textContent = isTr ? 'Çevir' : 'Flip';
@@ -854,6 +974,10 @@ String buildWebCompanionHtml({
         pcBtn.textContent = pcCamSharing
           ? (isTr ? 'PC Kamerasını Durdur' : 'Stop PC Camera')
           : (isTr ? "PC Kamerasını iPhone'a Paylaş" : 'Share PC Camera to iPhone');
+      }
+      const pwaBtn = document.getElementById('pwaInstallBtn');
+      if (pwaBtn) {
+        pwaBtn.textContent = isTr ? 'Masaüstüne Ekle' : 'Install App';
       }
     }
 
@@ -898,7 +1022,7 @@ String buildWebCompanionHtml({
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         pcCamSharing = true;
-        updateCameraUi(camLive, camPhoneAudio);
+        updateCameraUi(camLive);
 
         pcCamTimer = setInterval(() => {
           if (!pcCamSharing || !pcCamWs || pcCamWs.readyState !== 1) return;
@@ -934,57 +1058,13 @@ String buildWebCompanionHtml({
       const video = document.getElementById('pcCamVideo');
       if (video) video.srcObject = null;
       document.getElementById('pcCamViewport').classList.remove('active');
-      updateCameraUi(camLive, camPhoneAudio);
+      updateCameraUi(camLive);
     }
 
     document.getElementById('pcShareCamBtn').addEventListener('click', () => {
       if (pcCamSharing) stopSharePcCamera();
       else startSharePcCamera();
     });
-
-    function startPcAudio() {
-      stopPcAudio();
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = new AC({ sampleRate: 24000 });
-      audioNextTime = audioCtx.currentTime + 0.06;
-      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-      const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
-      audioWs = new WebSocket(proto + '://' + location.host + '/ws/audio' + q);
-      audioWs.binaryType = 'arraybuffer';
-      pcAudioListening = true;
-      audioWs.onmessage = (ev) => {
-        if (!audioCtx || !pcAudioListening) return;
-        const int16 = new Int16Array(ev.data);
-        if (!int16.length) return;
-        const float32 = new Float32Array(int16.length);
-        for (let i = 0; i < int16.length; i++) {
-          float32[i] = int16[i] / 32768.0;
-        }
-        const buf = audioCtx.createBuffer(1, float32.length, 24000);
-        buf.copyToChannel(float32, 0);
-        const src = audioCtx.createBufferSource();
-        src.buffer = buf;
-        src.connect(audioCtx.destination);
-        const now = audioCtx.currentTime;
-        if (audioNextTime < now) audioNextTime = now + 0.03;
-        src.start(audioNextTime);
-        audioNextTime += buf.duration;
-      };
-      audioWs.onclose = () => {
-        if (pcAudioListening && camLive) {
-          setTimeout(() => { if (pcAudioListening && camLive) startPcAudio(); }, 1500);
-        }
-      };
-      updateCameraUi(camLive, camPhoneAudio);
-    }
-
-    function stopPcAudio() {
-      pcAudioListening = false;
-      if (audioWs) { try { audioWs.close(); } catch (_) {} audioWs = null; }
-      if (audioCtx) { try { audioCtx.close(); } catch (_) {} audioCtx = null; }
-      updateCameraUi(camLive, camPhoneAudio);
-    }
 
     async function sendCamControl(action) {
       await fetch('/api/camera/control', {
@@ -994,10 +1074,6 @@ String buildWebCompanionHtml({
       });
     }
 
-    document.getElementById('camAudioBtn').addEventListener('click', () => {
-      if (pcAudioListening) stopPcAudio();
-      else startPcAudio();
-    });
     let camRotateAngle = 0;
     document.getElementById('camRotateBtn').addEventListener('click', () => {
       camRotateAngle = (camRotateAngle + 90) % 360;
@@ -1085,11 +1161,47 @@ String buildWebCompanionHtml({
       }[m]));
     }
 
+    function openLightbox(file) {
+      const lb = document.getElementById('lightbox');
+      const title = document.getElementById('lightboxTitle');
+      const body = document.getElementById('lightboxBody');
+      const dl = document.getElementById('lightboxDownload');
+      const qPin = sessionPin ? '&pin=' + encodeURIComponent(sessionPin) : '';
+      const qDl = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
+      const inlineUrl = '/api/files/' + encodeURIComponent(file.id) + '?inline=1' + qPin;
+      const dlUrl = '/api/files/' + encodeURIComponent(file.id) + qDl;
+      title.textContent = file.name + ' (' + file.formattedSize + ')';
+      dl.href = dlUrl;
+      dl.textContent = t('download');
+      if ((file.mimeType || '').startsWith('video/')) {
+        body.innerHTML = '<video src="' + inlineUrl + '" controls autoplay playsinline></video>';
+      } else {
+        body.innerHTML = '<img src="' + inlineUrl + '" alt="' + escapeHtml(file.name) + '" />';
+      }
+      lb.classList.add('open');
+    }
+
+    function closeLightbox() {
+      const lb = document.getElementById('lightbox');
+      const body = document.getElementById('lightboxBody');
+      lb.classList.remove('open');
+      body.innerHTML = '';
+    }
+
+    document.getElementById('lightboxClose').addEventListener('click', closeLightbox);
+    document.getElementById('lightbox').addEventListener('click', (e) => {
+      if (e.target.id === 'lightbox') closeLightbox();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLightbox();
+    });
+
     function renderFiles(files) {
       lastFiles = files || [];
       const list = document.getElementById('fileList');
       const zipBtn = document.getElementById('zipAllBtn');
       const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
+      const qInline = sessionPin ? '?inline=1&pin=' + encodeURIComponent(sessionPin) : '?inline=1';
       document.getElementById('fileCount').textContent = lastFiles.length + ' ' + t('items');
       if (zipBtn) {
         zipBtn.textContent = t('downloadZip');
@@ -1100,18 +1212,45 @@ String buildWebCompanionHtml({
         list.innerHTML = '<div class="empty">' + escapeHtml(t('filesEmpty')) + '</div>';
         return;
       }
-      list.innerHTML = lastFiles.map((f) => {
+      const isTr = currentLang === 'tr';
+      list.innerHTML = lastFiles.map((f, idx) => {
         const dir = f.direction === 'incoming' ? 'PC → iPhone' : 'iPhone → PC';
+        const mime = f.mimeType || '';
+        const isImg = mime.startsWith('image/');
+        const isVid = mime.startsWith('video/');
+        let leading;
+        if (isImg) {
+          leading = '<div class="file-thumb-wrap" data-preview="' + idx + '">'
+            + '<img class="file-thumb" loading="lazy" src="/api/files/' + encodeURIComponent(f.id) + qInline + '" alt="" />'
+            + '</div>';
+        } else if (isVid) {
+          leading = '<div class="video-thumb-badge" data-preview="' + idx + '" title="Play">'
+            + '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>'
+            + '</div>';
+        } else {
+          leading = '<div class="ext-badge">' + escapeHtml(f.extension) + '</div>';
+        }
+        const previewBtn = (isImg || isVid)
+          ? '<button class="btn" type="button" data-preview="' + idx + '">' + (isTr ? 'Önizle' : 'Preview') + '</button>'
+          : '';
         return '<div class="file-row">'
           + '<div class="file-left">'
-          + '<div class="ext-badge">' + escapeHtml(f.extension) + '</div>'
+          + leading
           + '<div class="file-meta">'
           + '<div class="file-name" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</div>'
           + '<div class="file-sub">' + escapeHtml(f.formattedSize) + ' • ' + dir + '</div>'
           + '</div></div>'
+          + '<div class="file-actions">'
+          + previewBtn
           + '<a class="btn" href="/api/files/' + encodeURIComponent(f.id) + q + '" download>' + escapeHtml(t('download')) + '</a>'
-          + '</div>';
+          + '</div></div>';
       }).join('');
+      list.querySelectorAll('[data-preview]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const item = lastFiles[Number(el.dataset.preview)];
+          if (item) openLightbox(item);
+        });
+      });
     }
 
     function renderClipboard(items) {
@@ -1150,10 +1289,16 @@ String buildWebCompanionHtml({
         if (info.lang !== currentLang || info.deviceName !== currentDevice) {
           applyLanguage(info.lang, info.deviceName);
         }
-        updateCameraUi(info.cameraLive, info.cameraAudio);
+        updateCameraUi(info.cameraLive);
       }
       if (fRes.ok) renderFiles(await fRes.json());
       if (cRes.ok) renderClipboard(await cRes.json());
+    }
+
+    function formatSpeed(bps) {
+      if (bps >= 1024 * 1024) return (bps / (1024 * 1024)).toFixed(1) + ' MB/s';
+      if (bps >= 1024) return Math.round(bps / 1024) + ' KB/s';
+      return Math.round(bps) + ' B/s';
     }
 
     function uploadFile(file) {
@@ -1162,6 +1307,7 @@ String buildWebCompanionHtml({
         const wrap = document.getElementById('progressWrap');
         const fill = document.getElementById('progressFill');
         const text = document.getElementById('progressText');
+        const startedAt = performance.now();
         wrap.style.display = 'block';
         text.style.color = '';
         xhr.open('POST', '/api/upload');
@@ -1172,7 +1318,13 @@ String buildWebCompanionHtml({
           if (e.lengthComputable) {
             const pct = Math.round((e.loaded / e.total) * 100);
             fill.style.width = pct + '%';
-            text.textContent = file.name + ' — ' + pct + '%';
+            const elapsedSec = Math.max((performance.now() - startedAt) / 1000, 0.05);
+            const bps = e.loaded / elapsedSec;
+            const remainSec = bps > 1 ? Math.ceil((e.total - e.loaded) / bps) : 0;
+            const etaLabel = remainSec > 0
+              ? ' • ' + remainSec + (currentLang === 'tr' ? ' sn' : 's')
+              : '';
+            text.textContent = pct + '% • ' + formatSpeed(bps) + etaLabel;
           }
         };
         xhr.onload = () => {
@@ -1287,7 +1439,7 @@ String buildWebCompanionHtml({
           }
           if (msg.lang || msg.deviceName) applyLanguage(msg.lang, msg.deviceName);
           if (typeof msg.cameraLive === 'boolean') {
-            updateCameraUi(msg.cameraLive, msg.cameraAudio);
+            updateCameraUi(msg.cameraLive);
           }
           if (msg.files) renderFiles(msg.files);
           if (msg.clipboard) renderClipboard(msg.clipboard);

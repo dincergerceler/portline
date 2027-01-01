@@ -131,45 +131,6 @@ class _CameraViewState extends State<CameraView> {
                       ),
                     ],
                     const SizedBox(height: 22),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.canvas,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: c.border),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            cam.audioEnabled
-                                ? CupertinoIcons.mic_fill
-                                : CupertinoIcons.mic_off,
-                            size: 18,
-                            color: cam.audioEnabled ? c.accent : c.inkSecondary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              strings.cameraMicLabel,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: c.ink,
-                              ),
-                            ),
-                          ),
-                          CupertinoSwitch(
-                            value: cam.audioEnabled,
-                            activeTrackColor: c.statusOnline,
-                            onChanged: (v) => cam.setAudioEnabled(v),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 18),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
@@ -270,42 +231,6 @@ class _CameraViewState extends State<CameraView> {
                               ],
                             ),
                           ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xCC000000),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  cam.audioEnabled
-                                      ? CupertinoIcons.mic_fill
-                                      : CupertinoIcons.mic_off,
-                                  size: 13,
-                                  color: cam.audioEnabled
-                                      ? const Color(0xFF34C759)
-                                      : Colors.white70,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  cam.audioEnabled
-                                      ? strings.cameraMicOn
-                                      : strings.cameraMicOff,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -322,19 +247,6 @@ class _CameraViewState extends State<CameraView> {
                   children: [
                     Row(
                       children: [
-                        Expanded(
-                          child: _CamControlButton(
-                            icon: cam.audioEnabled
-                                ? CupertinoIcons.mic_fill
-                                : CupertinoIcons.mic_off,
-                            label: cam.audioEnabled
-                                ? strings.cameraMicOn
-                                : strings.cameraMicOff,
-                            active: cam.audioEnabled,
-                            onTap: cam.toggleAudio,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
                         Expanded(
                           child: _CamControlButton(
                             icon: CupertinoIcons.camera_rotate,

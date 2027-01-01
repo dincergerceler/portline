@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../../data/services/document_pdf_service.dart';
 import '../../../../data/services/live_camera_service.dart';
 import '../../../../data/services/local_server_service.dart';
 import '../../../../data/services/settings_service.dart';
@@ -57,6 +58,8 @@ class PortlineViewModel extends ChangeNotifier {
   bool get isPcCameraLive => _serverService.isPcCameraLive;
   Uint8List? get latestPcFrame => _serverService.latestPcFrame;
   Stream<Uint8List> get pcFrameStream => _serverService.pcFrameStream;
+  IncomingTransferProgress? get incomingTransfer =>
+      _serverService.incomingTransfer;
   LiveCameraService get cameraService => _cameraService;
 
   Future<bool> savePcCameraSnapshot() async {
@@ -244,6 +247,30 @@ class PortlineViewModel extends ChangeNotifier {
     final photo = await _imagePicker.pickImage(source: ImageSource.camera);
     if (photo == null) return 0;
     return _shareSelectedFiles([File(photo.path)]);
+  }
+
+  /// Captures a document with the iPhone camera, enhances clarity, converts
+  /// it to a clean A4-fitted PDF, and immediately shares it to PC.
+  Future<int> scanDocumentToPdf() async {
+    File? source;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final result = await FilePicker.platform.pickFiles(type: FileType.image);
+      if (result == null || result.files.isEmpty || result.files.first.path == null) {
+        return 0;
+      }
+      source = File(result.files.first.path!);
+    } else {
+      final photo = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 95,
+      );
+      if (photo == null) return 0;
+      source = File(photo.path);
+    }
+
+    final pdfFile = await DocumentPdfService.imageToPdf(source);
+    if (pdfFile == null) return 0;
+    return _shareSelectedFiles([pdfFile]);
   }
 
   Future<int> _shareSelectedFiles(List<File> selected) async {

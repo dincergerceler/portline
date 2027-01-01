@@ -101,8 +101,11 @@ class AppStrings {
   String get attachPhotosSub => _t('attachPhotosSub');
   String get attachCamera => _t('attachCamera');
   String get attachCameraSub => _t('attachCameraSub');
+  String get attachScanPdf => _t('attachScanPdf');
+  String get attachScanPdfSub => _t('attachScanPdfSub');
   String get attachDocuments => _t('attachDocuments');
   String get attachDocumentsSub => _t('attachDocumentsSub');
+  String get receivingLabel => _t('receivingLabel');
 
   String get saveToGallery => _t('saveToGallery');
   String get saveToGallerySub => _t('saveToGallerySub');
@@ -197,7 +200,7 @@ class AppStrings {
       'navClipboard': 'Clipboard',
       'navSettings': 'Settings',
       'cameraIdleTitle': 'Live HD Camera to PC',
-      'cameraIdleSub': 'Stream crisp HD video and live audio from your iPhone straight to your computer browser over local Wi-Fi.',
+      'cameraIdleSub': 'Stream crisp HD video from your iPhone straight to your computer browser over local Wi-Fi — no microphone permission needed.',
       'cameraMicLabel': 'Include Live Audio (Mic)',
       'cameraStart': 'Start Live Camera',
       'cameraStop': 'Stop Live Camera',
@@ -227,8 +230,11 @@ class AppStrings {
       'attachPhotosSub': 'Pick from Photos in original quality',
       'attachCamera': 'Camera',
       'attachCameraSub': 'Take a photo and send to PC',
+      'attachScanPdf': 'Scan Document (PDF)',
+      'attachScanPdfSub': 'Capture a receipt, ID or page as clean A4 PDF',
       'attachDocuments': 'Documents & Files',
       'attachDocumentsSub': 'PDF, Word, ZIP and any file',
+      'receivingLabel': 'Receiving',
       'saveToGallery': 'Save to Photos',
       'saveToGallerySub': 'Save directly to iPhone Photos library',
       'savedToGallery': 'Saved to Photos library',
@@ -311,7 +317,7 @@ class AppStrings {
       'navClipboard': 'Pano',
       'navSettings': 'Ayarlar',
       'cameraIdleTitle': 'Bilgisayara Canlı HD Kamera',
-      'cameraIdleSub': 'iPhone kameranızı ve sesinizi aynı Wi-Fi üzerinden yüksek kalitede doğrudan bilgisayar tarayıcısına aktarın.',
+      'cameraIdleSub': 'iPhone kameranızı aynı Wi-Fi üzerinden yüksek kalitede doğrudan bilgisayar tarayıcısına aktarın — mikrofon izni gerekmez.',
       'cameraMicLabel': 'Canlı Ses (Mikrofon)',
       'cameraStart': 'Canlı Yayını Başlat',
       'cameraStop': 'Yayını Durdur',
@@ -341,8 +347,11 @@ class AppStrings {
       'attachPhotosSub': 'iPhone galerisinden orijinal kalitede seç',
       'attachCamera': 'Kamera',
       'attachCameraSub': 'Anlık fotoğraf çek ve PC\'ye gönder',
+      'attachScanPdf': 'Belge Tara (PDF)',
+      'attachScanPdfSub': 'Fatura, kimlik veya evrakı çekip anında A4 PDF gönder',
       'attachDocuments': 'Belge ve Dosya',
       'attachDocumentsSub': 'PDF, Word, ZIP ve tüm dosyalar',
+      'receivingLabel': 'Alınıyor',
       'saveToGallery': 'Galeriye Kaydet',
       'saveToGallerySub': 'Doğrudan iPhone Fotoğraflar uygulamasına kaydet',
       'savedToGallery': 'Fotoğraflar galerisine kaydedildi',

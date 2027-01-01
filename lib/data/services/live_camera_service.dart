@@ -1,22 +1,18 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
-import 'package:record/record.dart';
 
-/// Streams smooth live video (via a single persistent background Isolate)
-/// and 24 kHz PCM live audio directly from the iPhone camera/microphone.
+/// Streams smooth live HD video (via a single persistent background Isolate)
+/// directly from the iPhone camera to the local PC browser — video-only
+/// (zero microphone permission required for maximum user trust & privacy).
 class LiveCameraService extends ChangeNotifier {
   CameraController? _controller;
   List<CameraDescription> _cameras = const [];
   int _cameraIndex = 0;
-
-  final AudioRecorder _audioRecorder = AudioRecorder();
-  StreamSubscription<Uint8List>? _audioSub;
 
   // Single persistent worker isolate so JPEG encoding NEVER blocks the UI thread
   // and never pays Isolate spawn overhead per frame.
@@ -27,13 +23,10 @@ class LiveCameraService extends ChangeNotifier {
 
   final StreamController<Uint8List> _frameController =
       StreamController<Uint8List>.broadcast();
-  final StreamController<Uint8List> _audioController =
-      StreamController<Uint8List>.broadcast();
 
   Uint8List? _latestFrame;
   bool _isLive = false;
   bool _isInitializing = false;
-  bool _audioEnabled = true;
   bool _flashOn = false;
   bool _encodingFrame = false;
   int _callbackCount = 0;
@@ -45,7 +38,6 @@ class LiveCameraService extends ChangeNotifier {
   CameraController? get controller => _controller;
   bool get isLive => _isLive;
   bool get isInitializing => _isInitializing;
-  bool get audioEnabled => _audioEnabled;
   bool get flashOn => _flashOn;
   bool get isFrontCamera =>
       _cameras.isNotEmpty &&
@@ -56,7 +48,6 @@ class LiveCameraService extends ChangeNotifier {
   int get encodedFrameCount => _encodedFrameCount;
   String get lastFrameInfo => _lastFrameInfo;
   Stream<Uint8List> get frameStream => _frameController.stream;
-  Stream<Uint8List> get audioStream => _audioController.stream;
 
   bool get isSupportedPlatform => Platform.isIOS || Platform.isAndroid;
 
@@ -98,9 +89,8 @@ class LiveCameraService extends ChangeNotifier {
     _encodingFrame = false;
   }
 
-  Future<void> startLive({bool? withAudio}) async {
+  Future<void> startLive() async {
     if (!isSupportedPlatform || _isInitializing) return;
-    if (withAudio != null) _audioEnabled = withAudio;
 
     _isInitializing = true;
     _error = null;
@@ -122,11 +112,6 @@ class LiveCameraService extends ChangeNotifier {
       _isLive = true;
 
       await _ensureWorker();
-
-      // Start audio BEFORE camera so iOS AVAudioSession never interrupts AVCaptureSession.
-      if (_audioEnabled) {
-        await _startAudioStream();
-      }
       await _startCameraController(_cameras[_cameraIndex]);
     } catch (e) {
       _error = e.toString();
@@ -219,53 +204,6 @@ class LiveCameraService extends ChangeNotifier {
     }
   }
 
-  Future<void> _startAudioStream() async {
-    try {
-      await _stopAudioStream();
-      final hasPerm = await _audioRecorder.hasPermission();
-      if (!hasPerm) return;
-
-      final stream = await _audioRecorder.startStream(
-        const RecordConfig(
-          encoder: AudioEncoder.pcm16bits,
-          sampleRate: 24000,
-          numChannels: 1,
-          echoCancel: true,
-          noiseSuppress: true,
-        ),
-      );
-      _audioSub = stream.listen((chunk) {
-        if (_isLive && _audioEnabled && !_audioController.isClosed) {
-          _audioController.add(chunk);
-        }
-      });
-    } catch (_) {}
-  }
-
-  Future<void> _stopAudioStream() async {
-    await _audioSub?.cancel();
-    _audioSub = null;
-    try {
-      if (await _audioRecorder.isRecording()) {
-        await _audioRecorder.stop();
-      }
-    } catch (_) {}
-  }
-
-  Future<void> setAudioEnabled(bool enabled) async {
-    _audioEnabled = enabled;
-    if (_isLive) {
-      if (enabled) {
-        await _startAudioStream();
-      } else {
-        await _stopAudioStream();
-      }
-    }
-    notifyListeners();
-  }
-
-  Future<void> toggleAudio() => setAudioEnabled(!_audioEnabled);
-
   Future<void> flipCamera() async {
     if (!_isLive || _cameras.length < 2 || _isInitializing) return;
     _isInitializing = true;
@@ -321,7 +259,6 @@ class LiveCameraService extends ChangeNotifier {
     _isLive = false;
     _flashOn = false;
     _latestFrame = null;
-    await _stopAudioStream();
     await _disposeCameraController();
     await _stopWorker();
     notifyListeners();
@@ -345,9 +282,7 @@ class LiveCameraService extends ChangeNotifier {
   @override
   void dispose() {
     stopLive();
-    _audioRecorder.dispose();
     _frameController.close();
-    _audioController.close();
     super.dispose();
   }
 }
