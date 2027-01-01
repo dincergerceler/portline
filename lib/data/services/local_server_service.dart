@@ -361,6 +361,9 @@ class LocalServerService {
           'cameraAudio': _cameraService?.audioEnabled ?? false,
           'cameraFlash': _cameraService?.flashOn ?? false,
           'cameraFront': _cameraService?.isFrontCamera ?? false,
+          'camCallbacks': _cameraService?.callbackCount ?? 0,
+          'camFrames': _cameraService?.encodedFrameCount ?? 0,
+          'camInfo': _cameraService?.lastFrameInfo ?? 'none',
           'version': '1.0.0',
         });
         return;
@@ -477,6 +480,26 @@ class LocalServerService {
           onDone: () => _audioSockets.remove(socket),
           onError: (_) => _audioSockets.remove(socket),
         );
+        return;
+      }
+
+      if (path == '/api/camera/frame' && req.method == 'GET') {
+        if (!_isAuthorized(req)) {
+          req.response.statusCode = HttpStatus.unauthorized;
+          await req.response.close();
+          return;
+        }
+        final frame = _cameraService?.latestFrame;
+        if (frame == null) {
+          req.response.statusCode = HttpStatus.noContent;
+          await req.response.close();
+          return;
+        }
+        req.response.headers.set(HttpHeaders.contentTypeHeader, 'image/jpeg');
+        req.response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+        req.response.headers.contentLength = frame.length;
+        req.response.add(frame);
+        await req.response.close();
         return;
       }
 

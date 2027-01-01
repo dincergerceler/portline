@@ -840,10 +840,18 @@ String buildWebCompanionHtml({
         return;
       }
       try {
-        pcCamStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
+        try {
+          pcCamStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        } catch (_) {
+          // Fallback to default webcam constraints if 720p is rejected
+          pcCamStream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+          });
+        }
         const video = document.getElementById('pcCamVideo');
         video.srcObject = pcCamStream;
         document.getElementById('pcCamViewport').classList.add('active');
@@ -870,7 +878,11 @@ String buildWebCompanionHtml({
           }, 'image/jpeg', 0.78);
         }, 80);
       } catch (err) {
-        help.textContent = (err && err.message) ? err.message : 'Camera access denied';
+        const isTr = currentLang === 'tr';
+        const raw = (err && err.message) ? err.message : 'Camera access denied';
+        help.textContent = raw + (isTr
+          ? ' — Windows’ta başka bir uygulama web kameranızı kullanıyor olabilir veya PC kameranız kapalı/bağlı değil.'
+          : ' — Another app may be using your webcam or no webcam is connected.');
         help.style.display = 'block';
         stopSharePcCamera();
       }

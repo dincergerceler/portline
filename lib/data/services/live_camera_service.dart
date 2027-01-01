@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
@@ -29,6 +28,9 @@ class LiveCameraService extends ChangeNotifier {
   bool _audioEnabled = true;
   bool _flashOn = false;
   bool _encodingFrame = false;
+  int _callbackCount = 0;
+  int _encodedFrameCount = 0;
+  String _lastFrameInfo = 'none';
   DateTime _lastFrameTime = DateTime.fromMillisecondsSinceEpoch(0);
   String? _error;
 
@@ -42,6 +44,9 @@ class LiveCameraService extends ChangeNotifier {
       _cameras[_cameraIndex].lensDirection == CameraLensDirection.front;
   String? get error => _error;
   Uint8List? get latestFrame => _latestFrame;
+  int get callbackCount => _callbackCount;
+  int get encodedFrameCount => _encodedFrameCount;
+  String get lastFrameInfo => _lastFrameInfo;
   Stream<Uint8List> get frameStream => _frameController.stream;
   Stream<Uint8List> get audioStream => _audioController.stream;
 
@@ -65,11 +70,16 @@ class LiveCameraService extends ChangeNotifier {
       }
       if (_cameraIndex >= _cameras.length) _cameraIndex = 0;
 
-      await _startCameraController(_cameras[_cameraIndex]);
+      _callbackCount = 0;
+      _encodedFrameCount = 0;
+      _lastFrameInfo = 'starting';
       _isLive = true;
+
+      // Start audio BEFORE camera so iOS AVAudioSession never interrupts AVCaptureSession.
       if (_audioEnabled) {
         await _startAudioStream();
       }
+      await _startCameraController(_cameras[_cameraIndex]);
     } catch (e) {
       _error = e.toString();
       await stopLive();
@@ -98,92 +108,53 @@ class LiveCameraService extends ChangeNotifier {
   }
 
   void _onCameraImage(CameraImage image) {
+    _callbackCount++;
     if (!_isLive || _encodingFrame) return;
 
-    // Target smooth ~16 FPS (every ~60ms) for crisp HD quality without overheating
+    // Target smooth ~14 FPS (every ~70ms)
     final now = DateTime.now();
-    if (now.difference(_lastFrameTime).inMilliseconds < 60) return;
+    if (now.difference(_lastFrameTime).inMilliseconds < 70) return;
     _lastFrameTime = now;
     _encodingFrame = true;
 
     final width = image.width;
     final height = image.height;
+    _lastFrameInfo = '${width}x$height p=${image.planes.length}';
 
+    Uint8List? jpeg;
     if (image.planes.length == 1) {
       final plane = image.planes.first;
-      final bytes = Uint8List.fromList(plane.bytes);
-      final bytesPerRow = plane.bytesPerRow;
-
-      Isolate.run(
-        () => encodeBgraToJpeg(bytes, width, height, bytesPerRow),
-      ).then((jpeg) {
-        if (jpeg != null && _isLive) {
-          _latestFrame = jpeg;
-          if (!_frameController.isClosed) {
-            _frameController.add(jpeg);
-          }
-        }
-      }).whenComplete(() {
-        _encodingFrame = false;
-      });
+      jpeg = encodeBgraToJpeg(plane.bytes, width, height, plane.bytesPerRow);
     } else if (image.planes.length == 2) {
-      // iOS NV12 (Y plane + interleaved UV plane)
-      final yBytes = Uint8List.fromList(image.planes[0].bytes);
-      final uvBytes = Uint8List.fromList(image.planes[1].bytes);
-      final yRowStride = image.planes[0].bytesPerRow;
-      final uvRowStride = image.planes[1].bytesPerRow;
-
-      Isolate.run(
-        () => encodeNv12ToJpeg(
-          yBytes,
-          uvBytes,
-          width,
-          height,
-          yRowStride,
-          uvRowStride,
-        ),
-      ).then((jpeg) {
-        if (jpeg != null && _isLive) {
-          _latestFrame = jpeg;
-          if (!_frameController.isClosed) {
-            _frameController.add(jpeg);
-          }
-        }
-      }).whenComplete(() {
-        _encodingFrame = false;
-      });
+      jpeg = encodeNv12ToJpeg(
+        image.planes[0].bytes,
+        image.planes[1].bytes,
+        width,
+        height,
+        image.planes[0].bytesPerRow,
+        image.planes[1].bytesPerRow,
+      );
     } else if (image.planes.length >= 3) {
-      final yBytes = Uint8List.fromList(image.planes[0].bytes);
-      final uBytes = Uint8List.fromList(image.planes[1].bytes);
-      final vBytes = Uint8List.fromList(image.planes[2].bytes);
-      final yRowStride = image.planes[0].bytesPerRow;
-      final uvRowStride = image.planes[1].bytesPerRow;
-      final uvPixelStride = image.planes[1].bytesPerPixel ?? 1;
-
-      Isolate.run(
-        () => _encodeYuv420ToJpeg(
-          yBytes,
-          uBytes,
-          vBytes,
-          width,
-          height,
-          yRowStride,
-          uvRowStride,
-          uvPixelStride,
-        ),
-      ).then((jpeg) {
-        if (jpeg != null && _isLive) {
-          _latestFrame = jpeg;
-          if (!_frameController.isClosed) {
-            _frameController.add(jpeg);
-          }
-        }
-      }).whenComplete(() {
-        _encodingFrame = false;
-      });
-    } else {
-      _encodingFrame = false;
+      jpeg = _encodeYuv420ToJpeg(
+        image.planes[0].bytes,
+        image.planes[1].bytes,
+        image.planes[2].bytes,
+        width,
+        height,
+        image.planes[0].bytesPerRow,
+        image.planes[1].bytesPerRow,
+        image.planes[1].bytesPerPixel ?? 1,
+      );
     }
+
+    if (jpeg != null && _isLive) {
+      _latestFrame = jpeg;
+      _encodedFrameCount++;
+      if (!_frameController.isClosed) {
+        _frameController.add(jpeg);
+      }
+    }
+    _encodingFrame = false;
   }
 
   Future<void> _startAudioStream() async {
@@ -319,19 +290,19 @@ Uint8List? encodeBgraToJpeg(
   int bytesPerRow,
 ) {
   try {
-    final out = img.Image(width: width, height: height);
-    for (var y = 0; y < height; y++) {
-      final rowOffset = y * bytesPerRow;
-      for (var x = 0; x < width; x++) {
-        final idx = rowOffset + (x << 2);
+    final step = width > 960 ? 2 : 1;
+    final outW = width ~/ step;
+    final outH = height ~/ step;
+    final out = img.Image(width: outW, height: outH);
+    for (var oy = 0; oy < outH; oy++) {
+      final rowOffset = (oy * step) * bytesPerRow;
+      for (var ox = 0; ox < outW; ox++) {
+        final idx = rowOffset + ((ox * step) << 2);
         if (idx + 2 >= bytes.length) break;
-        final b = bytes[idx];
-        final g = bytes[idx + 1];
-        final r = bytes[idx + 2];
-        out.setPixelRgb(x, y, r, g, b);
+        out.setPixelRgb(ox, oy, bytes[idx + 2], bytes[idx + 1], bytes[idx]);
       }
     }
-    return Uint8List.fromList(img.encodeJpg(out, quality: 82));
+    return Uint8List.fromList(img.encodeJpg(out, quality: 80));
   } catch (_) {
     return null;
   }
@@ -346,13 +317,18 @@ Uint8List? encodeNv12ToJpeg(
   int uvRowStride,
 ) {
   try {
-    final out = img.Image(width: width, height: height);
-    for (var y = 0; y < height; y++) {
-      final yRow = y * yRowStride;
-      final uvRow = (y >> 1) * uvRowStride;
-      for (var x = 0; x < width; x++) {
-        final yIdx = yRow + x;
-        final uvIdx = uvRow + ((x >> 1) << 1);
+    final step = width > 960 ? 2 : 1;
+    final outW = width ~/ step;
+    final outH = height ~/ step;
+    final out = img.Image(width: outW, height: outH);
+    for (var oy = 0; oy < outH; oy++) {
+      final sy = oy * step;
+      final yRow = sy * yRowStride;
+      final uvRow = (sy >> 1) * uvRowStride;
+      for (var ox = 0; ox < outW; ox++) {
+        final sx = ox * step;
+        final yIdx = yRow + sx;
+        final uvIdx = uvRow + ((sx >> 1) << 1);
         if (yIdx >= yPlane.length || uvIdx + 1 >= uvPlane.length) break;
         final yp = yPlane[yIdx];
         final up = uvPlane[uvIdx];
@@ -362,10 +338,10 @@ Uint8List? encodeNv12ToJpeg(
             .round()
             .clamp(0, 255);
         final b = (yp + 1.772 * (up - 128)).round().clamp(0, 255);
-        out.setPixelRgb(x, y, r, g, b);
+        out.setPixelRgb(ox, oy, r, g, b);
       }
     }
-    return Uint8List.fromList(img.encodeJpg(out, quality: 82));
+    return Uint8List.fromList(img.encodeJpg(out, quality: 80));
   } catch (_) {
     return null;
   }
