@@ -755,7 +755,7 @@ String buildWebCompanionHtml({
         <section id="liveTransferCard" class="card" style="display:none;border-color:var(--accent);">
           <div class="section-label" style="margin-bottom:8px;">
             <span id="liveTransferDir" style="color:var(--accent);">Aktarım Sürüyor</span>
-            <span id="liveTransferMetric" style="font-family:var(--mono);color:var(--accent);">0%</span>
+            <span id="liveTransferMetric" style="font-family:var(--mono);color:var(--accent);text-transform:none;letter-spacing:0;">0%</span>
           </div>
           <div id="liveTransferName" class="file-name" style="margin-bottom:10px;"></div>
           <div class="progress-bar"><div id="liveTransferFill" class="progress-fill"></div></div>
@@ -1404,14 +1404,12 @@ String buildWebCompanionHtml({
         xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
         if (sessionPin) xhr.setRequestHeader('X-Portline-Pin', sessionPin);
         xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) {
+          // Server-authoritative WebSocket metrics keep the top card, phone screen,
+          // and iPhone frame 100% identical; only show initial 0% before first server tick.
+          if (e.lengthComputable && !serverProgressSynced) {
             const pct = Math.round((e.loaded / e.total) * 100);
             fill.style.width = pct + '%';
-            const elapsedSec = Math.max((performance.now() - startedAt) / 1000, 0.05);
-            const bps = e.loaded / elapsedSec;
-            const remainSec = bps > 1 ? (e.total - e.loaded) / bps : 0;
-            const etaLabel = remainSec >= 1 ? ' • ' + formatEta(remainSec) : '';
-            text.textContent = pct + '% • ' + formatSpeed(bps) + etaLabel;
+            text.textContent = pct + '%';
           }
         };
         xhr.onload = () => {
@@ -1513,10 +1511,13 @@ String buildWebCompanionHtml({
       }
     });
 
+    let serverProgressSynced = false;
+
     function updateLiveTransferCard(tr) {
       const card = document.getElementById('liveTransferCard');
       if (!card) return;
       if (!tr) {
+        serverProgressSynced = false;
         card.style.display = 'none';
         return;
       }
@@ -1529,17 +1530,26 @@ String buildWebCompanionHtml({
       document.getElementById('liveTransferName').textContent = tr.fileName || '';
       const pct = tr.percent || 0;
       document.getElementById('liveTransferFill').style.width = pct + '%';
+      let metricText = '';
       if (tr.isPreparing) {
-        document.getElementById('liveTransferMetric').textContent =
-          (tr.bytesTransferred || 0) + ' / ' + (tr.totalBytes || 0);
+        metricText = (tr.bytesTransferred || 0) + ' / ' + (tr.totalBytes || 0);
       } else {
         const eta = (tr.etaSeconds && tr.etaSeconds > 0)
           ? ' • ' + formatEta(tr.etaSeconds)
           : '';
-        document.getElementById('liveTransferMetric').textContent =
-          pct + '% • ' + formatSpeed(tr.bytesPerSecond || 0) + eta;
+        metricText = pct + '% • ' + formatSpeed(tr.bytesPerSecond || 0) + eta;
       }
+      document.getElementById('liveTransferMetric').textContent = metricText;
       card.style.display = 'block';
+
+      // Mirror the exact same server-authoritative metrics inside the iPhone frame
+      if (tr.direction === 'incoming' && currentUploadXhr) {
+        serverProgressSynced = true;
+        const fill = document.getElementById('progressFill');
+        const text = document.getElementById('progressText');
+        if (fill) fill.style.width = pct + '%';
+        if (text) text.textContent = metricText;
+      }
     }
 
     function connectWs() {

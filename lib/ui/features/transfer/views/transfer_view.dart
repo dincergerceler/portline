@@ -209,37 +209,15 @@ class TransferView extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // 3. Compact Action Bar (Paperclip Attach, Send Clipboard, Power)
+        // 3. Clean Action Bar (Attach & Send + Power Toggle)
         Row(
           children: [
             Expanded(
-              flex: 5,
               child: _PrimaryActionButton(
                 icon: CupertinoIcons.paperclip,
                 label: strings.sendFiles,
                 filled: true,
                 onTap: () => _showAttachSheet(context),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              flex: 5,
-              child: _PrimaryActionButton(
-                icon: CupertinoIcons.doc_on_clipboard,
-                label: strings.sendClipboard,
-                filled: false,
-                onTap: () async {
-                  final ok = await viewModel.sendCurrentClipboard();
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        ok ? strings.copied : strings.clipboardEmptyToast,
-                      ),
-                      duration: const Duration(seconds: 1),
-                    ),
-                  );
-                },
               ),
             ),
             const SizedBox(width: 10),
