@@ -9,7 +9,7 @@ import '../../../core/theme/portline_theme.dart';
 import '../../../core/widgets/surface_card.dart';
 import '../../home/view_models/portline_view_model.dart';
 
-class CameraView extends StatelessWidget {
+class CameraView extends StatefulWidget {
   const CameraView({
     super.key,
     required this.viewModel,
@@ -20,8 +20,17 @@ class CameraView extends StatelessWidget {
   final AppStrings strings;
 
   @override
+  State<CameraView> createState() => _CameraViewState();
+}
+
+class _CameraViewState extends State<CameraView> {
+  bool _pocketDimMode = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final viewModel = widget.viewModel;
+    final strings = widget.strings;
     final cam = viewModel.cameraService;
 
     return ListenableBuilder(
@@ -29,6 +38,35 @@ class CameraView extends StatelessWidget {
       builder: (context, _) {
         final isLive = cam.isLive;
         final ctrl = cam.controller;
+
+        if (!isLive && _pocketDimMode) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _pocketDimMode = false);
+          });
+        }
+
+        if (isLive && _pocketDimMode) {
+          return GestureDetector(
+            onDoubleTap: () => setState(() => _pocketDimMode = false),
+            child: Container(
+              color: Colors.black,
+              width: double.infinity,
+              height: double.infinity,
+              alignment: Alignment.bottomCenter,
+              padding: const EdgeInsets.only(bottom: 36),
+              child: Text(
+                strings.isTr
+                    ? 'Yayın devam ediyor • Açmak için çift dokun'
+                    : 'Streaming active • Double tap to wake',
+                style: const TextStyle(
+                  color: Color(0xFF2C2C2E),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          );
+        }
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
@@ -338,6 +376,31 @@ class CameraView extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => setState(() => _pocketDimMode = true),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: c.ink,
+                          side: BorderSide(color: c.border),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        icon: const Icon(CupertinoIcons.moon_fill, size: 15),
+                        label: Text(
+                          strings.isTr
+                              ? 'Ekranı Karart (Kesintisiz Yayın)'
+                              : 'Black Screen Mode (Keep Streaming)',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
