@@ -441,6 +441,17 @@ class _PcCameraViewerCard extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: viewModel.stopPcCamera,
+                tooltip: strings.cameraStop,
+                icon: Icon(
+                  CupertinoIcons.stop_circle_fill,
+                  size: 20,
+                  color: c.statusOffline,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
             ],
           ),
           const SizedBox(height: 10),

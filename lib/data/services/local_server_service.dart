@@ -291,6 +291,23 @@ class LocalServerService {
     onStateChanged?.call();
   }
 
+  void stopPcCameraFromPhone() {
+    final payload = jsonEncode({'action': 'stopPcCamera'});
+    for (final ws in _sockets.toList()) {
+      try {
+        ws.add(payload);
+      } catch (_) {}
+    }
+    for (final ws in _pcVideoSockets.toList()) {
+      try {
+        ws.close();
+      } catch (_) {}
+    }
+    _pcVideoSockets.clear();
+    _latestPcFrame = null;
+    onStateChanged?.call();
+  }
+
   void removeFile(String id) {
     _files.removeWhere((item) => item.id == id);
     _broadcastState();
@@ -564,6 +581,8 @@ class LocalServerService {
             await cam.toggleFlash();
           } else if (action == 'toggleAudio') {
             await cam.toggleAudio();
+          } else if (action == 'stop') {
+            await cam.stopLive();
           } else if (action == 'snap' && onRemoteSnapRequested != null) {
             await onRemoteSnapRequested!();
           }

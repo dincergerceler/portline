@@ -95,6 +95,10 @@ class PortlineViewModel extends ChangeNotifier {
     await _serverService.addOutgoingFiles(prepared);
     return true;
   }
+
+  void stopPcCamera() {
+    _serverService.stopPcCameraFromPhone();
+  }
   int get connectedClients => _serverService.connectedClients;
   String? get lastError => _serverService.lastError;
   List<TransferItem> get files => _serverService.files;
@@ -132,10 +136,13 @@ class PortlineViewModel extends ChangeNotifier {
   }
 
   /// Automatically rebinds the local HTTP server when returning from iOS
-  /// background/lock screen so the PC browser reconnects seamlessly.
+  /// background/lock screen and resumes live camera if it was active.
   Future<void> onAppResumed() async {
     if (!_initialized || _userStopped) return;
     await _serverService.rebindPreservingState(_settings);
+    if (_cameraService.isLive) {
+      await _cameraService.startLive();
+    }
   }
 
   /// Manual 1-tap reconnect / refresh IP on Wi-Fi switch.

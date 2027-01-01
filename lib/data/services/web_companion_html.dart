@@ -459,6 +459,31 @@ String buildWebCompanionHtml({
       display: block;
       transition: transform 0.18s ease;
     }
+    .cam-viewport:fullscreen {
+      max-height: none;
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      border: none;
+      margin: 0;
+    }
+    .cam-viewport:fullscreen img,
+    .cam-viewport:fullscreen video {
+      max-width: 100vw;
+      max-height: 100vh;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .btn-danger {
+      background: #FF3B30;
+      border-color: #FF3B30;
+      color: #FFFFFF;
+    }
+    .btn-danger:hover {
+      background: #D92D24;
+      border-color: #D92D24;
+    }
     .pc-cam-help {
       display: none;
       margin-top: 10px;
@@ -617,6 +642,7 @@ String buildWebCompanionHtml({
             <button id="camRotateBtn" class="btn" style="display:none;">Döndür</button>
             <button id="camFlashBtn" class="btn" style="display:none;">Flaş</button>
             <button id="camSnapBtn" class="btn" style="display:none;">HD Fotoğraf Çek</button>
+            <button id="camStopPhoneBtn" class="btn btn-danger" style="display:none;">Durdur</button>
             <button id="camFsBtn" class="btn" style="display:none;margin-left:auto;">Tam Ekran</button>
           </div>
           <div id="pcCamHelp" class="pc-cam-help"></div>
@@ -781,13 +807,14 @@ String buildWebCompanionHtml({
       const rotBtn = document.getElementById('camRotateBtn');
       const flashBtn = document.getElementById('camFlashBtn');
       const snapBtn = document.getElementById('camSnapBtn');
+      const stopPhoneBtn = document.getElementById('camStopPhoneBtn');
       const fsBtn = document.getElementById('camFsBtn');
       const wasLive = camLive;
       camLive = !!isLive;
       camPhoneAudio = !!phoneAudio;
 
       const showStyle = camLive ? 'inline-flex' : 'none';
-      [audioBtn, flipBtn, rotBtn, flashBtn, snapBtn, fsBtn].forEach((b) => {
+      [audioBtn, flipBtn, rotBtn, flashBtn, snapBtn, stopPhoneBtn, fsBtn].forEach((b) => {
         if (b) b.style.display = showStyle;
       });
 
@@ -820,6 +847,7 @@ String buildWebCompanionHtml({
       if (rotBtn) rotBtn.textContent = isTr ? 'Döndür' : 'Rotate';
       flashBtn.textContent = isTr ? 'Flaş' : 'Flash';
       snapBtn.textContent = isTr ? 'HD Fotoğraf Çek' : 'Capture HD Photo';
+      if (stopPhoneBtn) stopPhoneBtn.textContent = isTr ? 'iPhone Kamerasını Durdur' : 'Stop iPhone Camera';
       fsBtn.textContent = isTr ? 'Tam Ekran' : 'Fullscreen';
       const pcBtn = document.getElementById('pcShareCamBtn');
       if (pcBtn) {
@@ -979,6 +1007,7 @@ String buildWebCompanionHtml({
     document.getElementById('camFlipBtn').addEventListener('click', () => sendCamControl('flip'));
     document.getElementById('camFlashBtn').addEventListener('click', () => sendCamControl('flash'));
     document.getElementById('camSnapBtn').addEventListener('click', () => sendCamControl('snap'));
+    document.getElementById('camStopPhoneBtn').addEventListener('click', () => sendCamControl('stop'));
     document.getElementById('camFsBtn').addEventListener('click', () => {
       const vp = document.getElementById('camViewport');
       if (vp && vp.requestFullscreen) vp.requestFullscreen();
@@ -1252,6 +1281,10 @@ String buildWebCompanionHtml({
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
+          if (msg.action === 'stopPcCamera') {
+            stopSharePcCamera();
+            return;
+          }
           if (msg.lang || msg.deviceName) applyLanguage(msg.lang, msg.deviceName);
           if (typeof msg.cameraLive === 'boolean') {
             updateCameraUi(msg.cameraLive, msg.cameraAudio);
