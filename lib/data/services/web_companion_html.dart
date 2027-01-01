@@ -744,9 +744,10 @@ String buildWebCompanionHtml({
       const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
       const img = document.getElementById('camImg');
       videoWs = new WebSocket(proto + '://' + location.host + '/ws/video' + q);
-      videoWs.binaryType = 'blob';
+      videoWs.binaryType = 'arraybuffer';
       videoWs.onmessage = (ev) => {
-        const url = URL.createObjectURL(ev.data);
+        const blob = new Blob([ev.data], { type: 'image/jpeg' });
+        const url = URL.createObjectURL(blob);
         const prev = lastBlobUrl;
         lastBlobUrl = url;
         img.onload = () => {

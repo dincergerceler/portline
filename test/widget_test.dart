@@ -44,6 +44,19 @@ void main() {
     expect(jpeg[1], 0xD8);
   });
 
+  test('encodeNv12ToJpeg handles 2-plane iOS NV12 frames and produces valid JPEG', () {
+    const width = 16;
+    const height = 12;
+    final yPlane = Uint8List(width * height)..fillRange(0, width * height, 140);
+    final uvPlane = Uint8List(width * (height ~/ 2))
+      ..fillRange(0, width * (height ~/ 2), 128);
+    final jpeg = encodeNv12ToJpeg(yPlane, uvPlane, width, height, width, width);
+    expect(jpeg, isNotNull);
+    expect(jpeg!.length, greaterThan(50));
+    expect(jpeg[0], 0xFF);
+    expect(jpeg[1], 0xD8);
+  });
+
   test('LocalServerService serves web UI and enforces PIN when enabled', () async {
     final server = LocalServerService();
     const settings = AppSettings(

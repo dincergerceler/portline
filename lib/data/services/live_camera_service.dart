@@ -108,15 +108,40 @@ class LiveCameraService extends ChangeNotifier {
 
     final width = image.width;
     final height = image.height;
-    final isBgra = image.format.group == ImageFormatGroup.bgra8888;
 
-    if (isBgra && image.planes.isNotEmpty) {
+    if (image.planes.length == 1) {
       final plane = image.planes.first;
       final bytes = Uint8List.fromList(plane.bytes);
       final bytesPerRow = plane.bytesPerRow;
 
       Isolate.run(
         () => encodeBgraToJpeg(bytes, width, height, bytesPerRow),
+      ).then((jpeg) {
+        if (jpeg != null && _isLive) {
+          _latestFrame = jpeg;
+          if (!_frameController.isClosed) {
+            _frameController.add(jpeg);
+          }
+        }
+      }).whenComplete(() {
+        _encodingFrame = false;
+      });
+    } else if (image.planes.length == 2) {
+      // iOS NV12 (Y plane + interleaved UV plane)
+      final yBytes = Uint8List.fromList(image.planes[0].bytes);
+      final uvBytes = Uint8List.fromList(image.planes[1].bytes);
+      final yRowStride = image.planes[0].bytesPerRow;
+      final uvRowStride = image.planes[1].bytesPerRow;
+
+      Isolate.run(
+        () => encodeNv12ToJpeg(
+          yBytes,
+          uvBytes,
+          width,
+          height,
+          yRowStride,
+          uvRowStride,
+        ),
       ).then((jpeg) {
         if (jpeg != null && _isLive) {
           _latestFrame = jpeg;
@@ -303,6 +328,40 @@ Uint8List? encodeBgraToJpeg(
         final b = bytes[idx];
         final g = bytes[idx + 1];
         final r = bytes[idx + 2];
+        out.setPixelRgb(x, y, r, g, b);
+      }
+    }
+    return Uint8List.fromList(img.encodeJpg(out, quality: 82));
+  } catch (_) {
+    return null;
+  }
+}
+
+Uint8List? encodeNv12ToJpeg(
+  Uint8List yPlane,
+  Uint8List uvPlane,
+  int width,
+  int height,
+  int yRowStride,
+  int uvRowStride,
+) {
+  try {
+    final out = img.Image(width: width, height: height);
+    for (var y = 0; y < height; y++) {
+      final yRow = y * yRowStride;
+      final uvRow = (y >> 1) * uvRowStride;
+      for (var x = 0; x < width; x++) {
+        final yIdx = yRow + x;
+        final uvIdx = uvRow + ((x >> 1) << 1);
+        if (yIdx >= yPlane.length || uvIdx + 1 >= uvPlane.length) break;
+        final yp = yPlane[yIdx];
+        final up = uvPlane[uvIdx];
+        final vp = uvPlane[uvIdx + 1];
+        final r = (yp + 1.402 * (vp - 128)).round().clamp(0, 255);
+        final g = (yp - 0.344136 * (up - 128) - 0.714136 * (vp - 128))
+            .round()
+            .clamp(0, 255);
+        final b = (yp + 1.772 * (up - 128)).round().clamp(0, 255);
         out.setPixelRgb(x, y, r, g, b);
       }
     }
