@@ -257,14 +257,33 @@ class TransferView extends StatelessWidget {
         // 4. Shared Files Section
         SectionHeader(
           title: strings.sharedFiles.toUpperCase(),
-          trailing: Text(
-            '${viewModel.files.length}',
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: c.inkSecondary,
-            ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (viewModel.files.isNotEmpty) ...[
+                GestureDetector(
+                  onTap: viewModel.clearFiles,
+                  child: Text(
+                    strings.clear,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: c.statusOffline,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Text(
+                '${viewModel.files.length}',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: c.inkSecondary,
+                ),
+              ),
+            ],
           ),
         ),
 
@@ -913,12 +932,25 @@ class _IncomingSpeedBanner extends StatelessWidget {
   final dynamic progress;
   final AppStrings strings;
 
+  String _formatEta(int totalSeconds, bool isTr) {
+    final h = totalSeconds ~/ 3600;
+    final m = (totalSeconds % 3600) ~/ 60;
+    final s = totalSeconds % 60;
+    if (h > 0) {
+      return isTr ? '$h sa $m dk $s sn' : '${h}h ${m}m ${s}s';
+    }
+    if (m > 0) {
+      return isTr ? '$m dk $s sn' : '${m}m ${s}s';
+    }
+    return isTr ? '$s sn' : '${s}s';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final eta = progress.etaSeconds as int?;
     final etaText = eta != null && eta > 0
-        ? ' • $eta ${strings.isTr ? 'sn' : 's'}'
+        ? ' • ${_formatEta(eta, strings.isTr)}'
         : '';
 
     return SurfaceCard(

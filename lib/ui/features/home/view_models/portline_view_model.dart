@@ -360,6 +360,10 @@ class PortlineViewModel extends ChangeNotifier {
     _serverService.removeFile(id);
   }
 
+  void clearFiles() {
+    _serverService.clearFiles();
+  }
+
   void clearHistory() {
     _serverService.clearHistory();
   }

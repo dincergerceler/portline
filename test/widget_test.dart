@@ -123,6 +123,24 @@ void main() {
       expect(manJson['short_name'], 'Portline');
       expect(manJson['display'], 'standalone');
 
+      // 6. DELETE single file and DELETE all files
+      final firstId = server.files.first.id;
+      final delOneReq = await client.delete(
+          '127.0.0.1', server.activePort, '/api/files/$firstId');
+      delOneReq.headers.set('X-Portline-Pin', '123456');
+      final delOneRes = await delOneReq.close();
+      expect(delOneRes.statusCode, HttpStatus.ok);
+      await delOneRes.drain<void>();
+      expect(server.files.length, 1);
+
+      final delAllReq =
+          await client.delete('127.0.0.1', server.activePort, '/api/files');
+      delAllReq.headers.set('X-Portline-Pin', '123456');
+      final delAllRes = await delAllReq.close();
+      expect(delAllRes.statusCode, HttpStatus.ok);
+      await delAllRes.drain<void>();
+      expect(server.files, isEmpty);
+
       await tempDir.delete(recursive: true);
     } finally {
       client.close(force: true);

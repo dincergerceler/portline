@@ -333,6 +333,12 @@ class LocalServerService {
     onStateChanged?.call();
   }
 
+  void clearFiles() {
+    _files.clear();
+    _broadcastState();
+    onStateChanged?.call();
+  }
+
   void clearHistory() {
     _files.clear();
     _clipboard.clear();
@@ -623,6 +629,19 @@ class LocalServerService {
         return;
       }
 
+      if (path == '/api/files' && req.method == 'DELETE') {
+        clearFiles();
+        await _sendJson(req, {'ok': true});
+        return;
+      }
+
+      if (path.startsWith('/api/files/') && req.method == 'DELETE') {
+        final id = Uri.decodeComponent(path.substring('/api/files/'.length));
+        removeFile(id);
+        await _sendJson(req, {'ok': true});
+        return;
+      }
+
       if (path == '/api/files/zip' && req.method == 'GET') {
         if (_files.isEmpty) {
           req.response.statusCode = HttpStatus.notFound;
@@ -739,6 +758,7 @@ class LocalServerService {
         final sw = Stopwatch()..start();
         var lastNotifyMs = 0;
         var totalBytes = 0;
+        var completed = false;
         _incomingTransfer = IncomingTransferProgress(
           fileName: safeName,
           bytesReceived: 0,
@@ -764,11 +784,25 @@ class LocalServerService {
             }
           }
           await raf.flush();
+          completed = expectedTotal <= 0 || totalBytes >= expectedTotal;
         } finally {
           sw.stop();
           _incomingTransfer = null;
           await raf.close();
+          if (!completed) {
+            try {
+              if (await outFile.exists()) {
+                await outFile.delete();
+              }
+            } catch (_) {}
+          }
           onStateChanged?.call();
+        }
+
+        if (!completed) {
+          req.response.statusCode = 499;
+          await _sendJson(req, {'ok': false, 'aborted': true});
+          return;
         }
 
         final item = TransferItem(

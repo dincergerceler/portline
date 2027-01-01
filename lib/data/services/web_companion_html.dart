@@ -586,6 +586,29 @@ String buildWebCompanionHtml({
       background: #D92D24;
       border-color: #D92D24;
     }
+    .btn-ghost-danger {
+      color: #FF3B30;
+      border-color: rgba(255, 59, 48, 0.3);
+    }
+    .btn-ghost-danger:hover {
+      background: rgba(255, 59, 48, 0.1);
+    }
+    .btn-icon-del {
+      padding: 6px 9px;
+      font-size: 13px;
+      line-height: 1;
+      color: var(--ink-muted);
+    }
+    .btn-icon-del:hover {
+      color: #FF3B30;
+      border-color: rgba(255, 59, 48, 0.35);
+      background: rgba(255, 59, 48, 0.08);
+    }
+    .cancel-upload-btn {
+      margin-top: 10px;
+      padding: 5px 12px;
+      font-size: 11.5px;
+    }
     .pc-cam-help {
       display: none;
       margin-top: 10px;
@@ -717,6 +740,7 @@ String buildWebCompanionHtml({
                 <div id="progressWrap" class="progress-wrap">
                   <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
                   <div id="progressText" class="progress-text">Gönderiliyor...</div>
+                  <button id="cancelUploadBtn" class="btn btn-ghost-danger cancel-upload-btn" type="button">İptal Et</button>
                 </div>
               </div>
 
@@ -756,8 +780,9 @@ String buildWebCompanionHtml({
         <section class="card">
           <div class="section-label">
             <span id="filesLabel">Paylaşılan Dosyalar</span>
-            <div style="display:flex;align-items:center;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <a id="zipAllBtn" class="btn" style="display:none;padding:4px 10px;font-size:11.5px;text-transform:none;letter-spacing:0;" href="/api/files/zip" download="Portline_Files.zip">Download All (ZIP)</a>
+              <button id="clearFilesBtn" class="btn btn-ghost-danger" type="button" style="display:none;padding:4px 10px;font-size:11.5px;text-transform:none;letter-spacing:0;">Temizle</button>
               <span id="fileCount" style="font-family:var(--mono);">0</span>
             </div>
           </div>
@@ -1200,19 +1225,24 @@ String buildWebCompanionHtml({
       lastFiles = files || [];
       const list = document.getElementById('fileList');
       const zipBtn = document.getElementById('zipAllBtn');
+      const clearBtn = document.getElementById('clearFilesBtn');
       const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
       const qInline = sessionPin ? '?inline=1&pin=' + encodeURIComponent(sessionPin) : '?inline=1';
+      const isTr = currentLang === 'tr';
       document.getElementById('fileCount').textContent = lastFiles.length + ' ' + t('items');
       if (zipBtn) {
         zipBtn.textContent = t('downloadZip');
         zipBtn.href = '/api/files/zip' + q;
         zipBtn.style.display = lastFiles.length >= 2 ? 'inline-flex' : 'none';
       }
+      if (clearBtn) {
+        clearBtn.textContent = isTr ? 'Tümünü Temizle' : 'Clear All';
+        clearBtn.style.display = lastFiles.length >= 1 ? 'inline-flex' : 'none';
+      }
       if (!lastFiles.length) {
         list.innerHTML = '<div class="empty">' + escapeHtml(t('filesEmpty')) + '</div>';
         return;
       }
-      const isTr = currentLang === 'tr';
       list.innerHTML = lastFiles.map((f, idx) => {
         const dir = f.direction === 'incoming' ? 'PC → iPhone' : 'iPhone → PC';
         const mime = f.mimeType || '';
@@ -1243,6 +1273,7 @@ String buildWebCompanionHtml({
           + '<div class="file-actions">'
           + previewBtn
           + '<a class="btn" href="/api/files/' + encodeURIComponent(f.id) + q + '" download>' + escapeHtml(t('download')) + '</a>'
+          + '<button class="btn btn-icon-del" type="button" data-del="' + encodeURIComponent(f.id) + '" title="' + (isTr ? 'Sil' : 'Remove') + '">✕</button>'
           + '</div></div>';
       }).join('');
       list.querySelectorAll('[data-preview]').forEach((el) => {
@@ -1251,7 +1282,22 @@ String buildWebCompanionHtml({
           if (item) openLightbox(item);
         });
       });
+      list.querySelectorAll('[data-del]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = decodeURIComponent(btn.dataset.del);
+          await fetch('/api/files/' + encodeURIComponent(id), {
+            method: 'DELETE',
+            headers: headers()
+          });
+          await refreshAll();
+        });
+      });
     }
+
+    document.getElementById('clearFilesBtn').addEventListener('click', async () => {
+      await fetch('/api/files', { method: 'DELETE', headers: headers() });
+      await refreshAll();
+    });
 
     function renderClipboard(items) {
       lastClipboard = items || [];
@@ -1301,14 +1347,48 @@ String buildWebCompanionHtml({
       return Math.round(bps) + ' B/s';
     }
 
+    function formatEta(totalSec) {
+      const s = Math.max(0, Math.ceil(totalSec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      const isTr = currentLang === 'tr';
+      if (h > 0) {
+        return isTr
+          ? (h + ' sa ' + m + ' dk ' + sec + ' sn')
+          : (h + 'h ' + m + 'm ' + sec + 's');
+      }
+      if (m > 0) {
+        return isTr
+          ? (m + ' dk ' + sec + ' sn')
+          : (m + 'm ' + sec + 's');
+      }
+      return isTr ? (sec + ' sn') : (sec + 's');
+    }
+
+    let currentUploadXhr = null;
+    let uploadCancelled = false;
+
+    document.getElementById('cancelUploadBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      uploadCancelled = true;
+      if (currentUploadXhr) {
+        try { currentUploadXhr.abort(); } catch (_) {}
+      }
+    });
+
     function uploadFile(file) {
       return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
+        currentUploadXhr = xhr;
         const wrap = document.getElementById('progressWrap');
         const fill = document.getElementById('progressFill');
         const text = document.getElementById('progressText');
+        const cancelBtn = document.getElementById('cancelUploadBtn');
         const startedAt = performance.now();
         wrap.style.display = 'block';
+        cancelBtn.style.display = 'inline-flex';
+        cancelBtn.textContent = currentLang === 'tr' ? 'İptal Et' : 'Cancel';
         text.style.color = '';
         xhr.open('POST', '/api/upload');
         xhr.setRequestHeader('Content-Type', 'application/octet-stream');
@@ -1320,14 +1400,13 @@ String buildWebCompanionHtml({
             fill.style.width = pct + '%';
             const elapsedSec = Math.max((performance.now() - startedAt) / 1000, 0.05);
             const bps = e.loaded / elapsedSec;
-            const remainSec = bps > 1 ? Math.ceil((e.total - e.loaded) / bps) : 0;
-            const etaLabel = remainSec > 0
-              ? ' • ' + remainSec + (currentLang === 'tr' ? ' sn' : 's')
-              : '';
+            const remainSec = bps > 1 ? (e.total - e.loaded) / bps : 0;
+            const etaLabel = remainSec >= 1 ? ' • ' + formatEta(remainSec) : '';
             text.textContent = pct + '% • ' + formatSpeed(bps) + etaLabel;
           }
         };
         xhr.onload = () => {
+          currentUploadXhr = null;
           if (xhr.status >= 200 && xhr.status < 300) {
             resolve();
           } else {
@@ -1339,7 +1418,14 @@ String buildWebCompanionHtml({
             reject(new Error(msg));
           }
         };
-        xhr.onerror = () => reject(new Error('Network error'));
+        xhr.onabort = () => {
+          currentUploadXhr = null;
+          reject(new Error('ABORTED'));
+        };
+        xhr.onerror = () => {
+          currentUploadXhr = null;
+          reject(new Error('Network error'));
+        };
         xhr.send(file);
       });
     }
@@ -1349,19 +1435,34 @@ String buildWebCompanionHtml({
       const wrap = document.getElementById('progressWrap');
       const fill = document.getElementById('progressFill');
       const text = document.getElementById('progressText');
+      const cancelBtn = document.getElementById('cancelUploadBtn');
+      uploadCancelled = false;
       try {
         for (const file of fileList) {
+          if (uploadCancelled) break;
           await uploadFile(file);
         }
         await refreshAll();
+        cancelBtn.style.display = 'none';
         setTimeout(() => {
           wrap.style.display = 'none';
           fill.style.width = '0%';
         }, 600);
       } catch (err) {
-        text.style.color = '#FF3B30';
-        text.textContent = 'Error: ' + (err && err.message ? err.message : 'Upload failed');
+        cancelBtn.style.display = 'none';
+        if (err && err.message === 'ABORTED') {
+          text.style.color = '#636366';
+          text.textContent = currentLang === 'tr' ? 'Aktarım iptal edildi' : 'Upload cancelled';
+          setTimeout(() => {
+            wrap.style.display = 'none';
+            fill.style.width = '0%';
+          }, 1200);
+        } else {
+          text.style.color = '#FF3B30';
+          text.textContent = 'Error: ' + (err && err.message ? err.message : 'Upload failed');
+        }
       } finally {
+        currentUploadXhr = null;
         const input = document.getElementById('fileInput');
         if (input) input.value = '';
       }
