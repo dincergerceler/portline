@@ -21,12 +21,14 @@ typedef RemoteSnapCallback = Future<void> Function();
 class LocalServerService {
   HttpServer? _server;
   final Set<WebSocket> _sockets = {};
+  final Set<WebSocket> _videoSockets = {};
   final Set<WebSocket> _audioSockets = {};
   final List<TransferItem> _files = [];
   final List<ClipboardEntry> _clipboard = [];
 
   AppSettings _settings = const AppSettings();
   LiveCameraService? _cameraService;
+  StreamSubscription<Uint8List>? _videoBroadcastSub;
   StreamSubscription<Uint8List>? _audioBroadcastSub;
   RemoteSnapCallback? onRemoteSnapRequested;
   Uint8List? _appIconBytes;
@@ -39,6 +41,17 @@ class LocalServerService {
 
   void attachCameraService(LiveCameraService camera) {
     _cameraService = camera;
+    _videoBroadcastSub?.cancel();
+    _videoBroadcastSub = camera.frameStream.listen((jpegBytes) {
+      if (_videoSockets.isEmpty) return;
+      for (final ws in _videoSockets.toList()) {
+        try {
+          ws.add(jpegBytes);
+        } catch (_) {
+          _videoSockets.remove(ws);
+        }
+      }
+    });
     _audioBroadcastSub?.cancel();
     _audioBroadcastSub = camera.audioStream.listen((pcmChunk) {
       if (_audioSockets.isEmpty) return;
@@ -195,6 +208,12 @@ class LocalServerService {
       } catch (_) {}
     }
     _sockets.clear();
+    for (final socket in _videoSockets.toList()) {
+      try {
+        await socket.close();
+      } catch (_) {}
+    }
+    _videoSockets.clear();
     for (final socket in _audioSockets.toList()) {
       try {
         await socket.close();
@@ -373,6 +392,28 @@ class LocalServerService {
       if (!_isAuthorized(req)) {
         req.response.statusCode = HttpStatus.unauthorized;
         await _sendJson(req, {'error': 'PIN required'});
+        return;
+      }
+
+      if (path == '/ws/video') {
+        if (!_isAuthorized(req)) {
+          req.response.statusCode = HttpStatus.unauthorized;
+          await req.response.close();
+          return;
+        }
+        final socket = await WebSocketTransformer.upgrade(req);
+        _videoSockets.add(socket);
+        final latest = _cameraService?.latestFrame;
+        if (latest != null) {
+          try {
+            socket.add(latest);
+          } catch (_) {}
+        }
+        socket.listen(
+          (_) {},
+          onDone: () => _videoSockets.remove(socket),
+          onError: (_) => _videoSockets.remove(socket),
+        );
         return;
       }
 

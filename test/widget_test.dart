@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:portline/data/services/live_camera_service.dart';
 import 'package:portline/data/services/local_server_service.dart';
 import 'package:portline/domain/models/app_settings.dart';
 import 'package:portline/domain/models/transfer_item.dart';
@@ -19,6 +21,27 @@ void main() {
     );
     expect(item.extension, 'HEIC');
     expect(item.formattedSize, '3.0 MB');
+  });
+
+  test('encodeBgraToJpeg handles padded iOS rowStride and produces valid JPEG', () {
+    const width = 16;
+    const height = 12;
+    const paddedRowStride = 80; // > width * 4 (64), simulates iOS padding
+    final bgra = Uint8List(paddedRowStride * height);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final i = y * paddedRowStride + x * 4;
+        bgra[i] = 200; // B
+        bgra[i + 1] = 100; // G
+        bgra[i + 2] = 50; // R
+        bgra[i + 3] = 255; // A
+      }
+    }
+    final jpeg = encodeBgraToJpeg(bgra, width, height, paddedRowStride);
+    expect(jpeg, isNotNull);
+    expect(jpeg!.length, greaterThan(50));
+    expect(jpeg[0], 0xFF);
+    expect(jpeg[1], 0xD8);
   });
 
   test('LocalServerService serves web UI and enforces PIN when enabled', () async {

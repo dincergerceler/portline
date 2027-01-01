@@ -707,13 +707,44 @@ String buildWebCompanionHtml({
     let camLive = false;
     let camPhoneAudio = false;
     let pcAudioListening = false;
+    let videoWs = null;
+    let lastBlobUrl = null;
     let audioWs = null;
     let audioCtx = null;
     let audioNextTime = 0;
 
+    function startPcVideo() {
+      stopPcVideo();
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
+      const img = document.getElementById('camImg');
+      videoWs = new WebSocket(proto + '://' + location.host + '/ws/video' + q);
+      videoWs.binaryType = 'blob';
+      videoWs.onmessage = (ev) => {
+        const url = URL.createObjectURL(ev.data);
+        const prev = lastBlobUrl;
+        lastBlobUrl = url;
+        img.onload = () => {
+          if (prev) URL.revokeObjectURL(prev);
+        };
+        img.src = url;
+      };
+      videoWs.onclose = () => {
+        if (camLive) {
+          setTimeout(() => { if (camLive) startPcVideo(); }, 1500);
+        }
+      };
+    }
+
+    function stopPcVideo() {
+      if (videoWs) { try { videoWs.close(); } catch (_) {} videoWs = null; }
+      if (lastBlobUrl) { URL.revokeObjectURL(lastBlobUrl); lastBlobUrl = null; }
+      const img = document.getElementById('camImg');
+      if (img) img.removeAttribute('src');
+    }
+
     function updateCameraUi(isLive, phoneAudio) {
       const card = document.getElementById('camCard');
-      const img = document.getElementById('camImg');
       const audioBtn = document.getElementById('camAudioBtn');
       const wasLive = camLive;
       camLive = !!isLive;
@@ -721,14 +752,13 @@ String buildWebCompanionHtml({
 
       if (camLive) {
         card.classList.add('active');
-        if (!wasLive) {
-          const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) + '&t=' + Date.now() : '?t=' + Date.now();
-          img.src = '/api/camera/stream' + q;
+        if (!wasLive || !videoWs) {
+          startPcVideo();
         }
       } else {
         card.classList.remove('active');
         if (wasLive) {
-          img.removeAttribute('src');
+          stopPcVideo();
           stopPcAudio();
         }
       }

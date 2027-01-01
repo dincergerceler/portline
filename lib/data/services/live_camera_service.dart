@@ -115,8 +115,9 @@ class LiveCameraService extends ChangeNotifier {
       final bytes = Uint8List.fromList(plane.bytes);
       final bytesPerRow = plane.bytesPerRow;
 
-      Isolate.run(() => _encodeBgraToJpeg(bytes, width, height, bytesPerRow))
-          .then((jpeg) {
+      Isolate.run(
+        () => encodeBgraToJpeg(bytes, width, height, bytesPerRow),
+      ).then((jpeg) {
         if (jpeg != null && _isLive) {
           _latestFrame = jpeg;
           if (!_frameController.isClosed) {
@@ -286,22 +287,26 @@ class LiveCameraService extends ChangeNotifier {
   }
 }
 
-Uint8List? _encodeBgraToJpeg(
+Uint8List? encodeBgraToJpeg(
   Uint8List bytes,
   int width,
   int height,
   int bytesPerRow,
 ) {
   try {
-    final image = img.Image.fromBytes(
-      width: width,
-      height: height,
-      bytes: bytes.buffer,
-      rowStride: bytesPerRow,
-      order: img.ChannelOrder.bgra,
-      numChannels: 4,
-    );
-    return Uint8List.fromList(img.encodeJpg(image, quality: 84));
+    final out = img.Image(width: width, height: height);
+    for (var y = 0; y < height; y++) {
+      final rowOffset = y * bytesPerRow;
+      for (var x = 0; x < width; x++) {
+        final idx = rowOffset + (x << 2);
+        if (idx + 2 >= bytes.length) break;
+        final b = bytes[idx];
+        final g = bytes[idx + 1];
+        final r = bytes[idx + 2];
+        out.setPixelRgb(x, y, r, g, b);
+      }
+    }
+    return Uint8List.fromList(img.encodeJpg(out, quality: 82));
   } catch (_) {
     return null;
   }
