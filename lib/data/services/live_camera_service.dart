@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
@@ -7,8 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:record/record.dart';
 
-/// Streams high-quality HD (720p) JPEG video frames and 24 kHz PCM live audio
-/// directly from the iPhone camera/microphone to the embedded local HTTP server.
+/// Streams smooth live video (via a single persistent background Isolate)
+/// and 24 kHz PCM live audio directly from the iPhone camera/microphone.
 class LiveCameraService extends ChangeNotifier {
   CameraController? _controller;
   List<CameraDescription> _cameras = const [];
@@ -16,6 +17,13 @@ class LiveCameraService extends ChangeNotifier {
 
   final AudioRecorder _audioRecorder = AudioRecorder();
   StreamSubscription<Uint8List>? _audioSub;
+
+  // Single persistent worker isolate so JPEG encoding NEVER blocks the UI thread
+  // and never pays Isolate spawn overhead per frame.
+  Isolate? _workerIsolate;
+  ReceivePort? _workerReceivePort;
+  SendPort? _workerSendPort;
+  StreamSubscription<dynamic>? _workerSub;
 
   final StreamController<Uint8List> _frameController =
       StreamController<Uint8List>.broadcast();
@@ -52,6 +60,44 @@ class LiveCameraService extends ChangeNotifier {
 
   bool get isSupportedPlatform => Platform.isIOS || Platform.isAndroid;
 
+  Future<void> _ensureWorker() async {
+    if (_workerIsolate != null && _workerSendPort != null) return;
+    final rp = ReceivePort();
+    _workerReceivePort = rp;
+    final ready = Completer<SendPort>();
+
+    _workerSub = rp.listen((message) {
+      if (message is SendPort) {
+        if (!ready.isCompleted) ready.complete(message);
+      } else if (message is Uint8List) {
+        if (_isLive) {
+          _latestFrame = message;
+          _encodedFrameCount++;
+          if (!_frameController.isClosed) {
+            _frameController.add(message);
+          }
+        }
+        _encodingFrame = false;
+      } else {
+        _encodingFrame = false;
+      }
+    });
+
+    _workerIsolate = await Isolate.spawn(_jpegWorkerEntry, rp.sendPort);
+    _workerSendPort = await ready.future;
+  }
+
+  Future<void> _stopWorker() async {
+    await _workerSub?.cancel();
+    _workerSub = null;
+    _workerReceivePort?.close();
+    _workerReceivePort = null;
+    _workerSendPort = null;
+    _workerIsolate?.kill(priority: Isolate.immediate);
+    _workerIsolate = null;
+    _encodingFrame = false;
+  }
+
   Future<void> startLive({bool? withAudio}) async {
     if (!isSupportedPlatform || _isInitializing) return;
     if (withAudio != null) _audioEnabled = withAudio;
@@ -75,6 +121,8 @@ class LiveCameraService extends ChangeNotifier {
       _lastFrameInfo = 'starting';
       _isLive = true;
 
+      await _ensureWorker();
+
       // Start audio BEFORE camera so iOS AVAudioSession never interrupts AVCaptureSession.
       if (_audioEnabled) {
         await _startAudioStream();
@@ -94,13 +142,18 @@ class LiveCameraService extends ChangeNotifier {
 
     final ctrl = CameraController(
       desc,
-      ResolutionPreset.high, // 1280x720 crisp HD
-      enableAudio: false, // Audio is streamed separately via PCM AudioRecorder
+      ResolutionPreset.medium, // Crisp & ultra-smooth 20-25 FPS with zero lag
+      enableAudio: false,
       imageFormatGroup: Platform.isIOS
           ? ImageFormatGroup.bgra8888
           : ImageFormatGroup.yuv420,
     );
     await ctrl.initialize();
+    // Explicitly disable auto-flash so taking a photo never flashes the screen white!
+    try {
+      await ctrl.setFlashMode(FlashMode.off);
+    } catch (_) {}
+
     _controller = ctrl;
     _flashOn = false;
 
@@ -109,11 +162,11 @@ class LiveCameraService extends ChangeNotifier {
 
   void _onCameraImage(CameraImage image) {
     _callbackCount++;
-    if (!_isLive || _encodingFrame) return;
+    if (!_isLive || _encodingFrame || _workerSendPort == null) return;
 
-    // Target smooth ~14 FPS (every ~70ms)
+    // Smooth ~22 FPS cap (every ~45ms)
     final now = DateTime.now();
-    if (now.difference(_lastFrameTime).inMilliseconds < 70) return;
+    if (now.difference(_lastFrameTime).inMilliseconds < 45) return;
     _lastFrameTime = now;
     _encodingFrame = true;
 
@@ -121,40 +174,49 @@ class LiveCameraService extends ChangeNotifier {
     final height = image.height;
     _lastFrameInfo = '${width}x$height p=${image.planes.length}';
 
-    Uint8List? jpeg;
+    // On iOS, camera_avfoundation streams landscape sensor buffers; rotate to
+    // upright portrait when sensor is wider than tall.
+    final rotateDeg = (Platform.isIOS && width > height)
+        ? (isFrontCamera ? 270 : 90)
+        : 0;
+
     if (image.planes.length == 1) {
       final plane = image.planes.first;
-      jpeg = encodeBgraToJpeg(plane.bytes, width, height, plane.bytesPerRow);
+      _workerSendPort!.send(<String, Object>{
+        'kind': 'bgra',
+        'bytes': Uint8List.fromList(plane.bytes),
+        'width': width,
+        'height': height,
+        'rowStride': plane.bytesPerRow,
+        'rotate': rotateDeg,
+      });
     } else if (image.planes.length == 2) {
-      jpeg = encodeNv12ToJpeg(
-        image.planes[0].bytes,
-        image.planes[1].bytes,
-        width,
-        height,
-        image.planes[0].bytesPerRow,
-        image.planes[1].bytesPerRow,
-      );
+      _workerSendPort!.send(<String, Object>{
+        'kind': 'nv12',
+        'y': Uint8List.fromList(image.planes[0].bytes),
+        'uv': Uint8List.fromList(image.planes[1].bytes),
+        'width': width,
+        'height': height,
+        'yStride': image.planes[0].bytesPerRow,
+        'uvStride': image.planes[1].bytesPerRow,
+        'rotate': rotateDeg,
+      });
     } else if (image.planes.length >= 3) {
-      jpeg = _encodeYuv420ToJpeg(
-        image.planes[0].bytes,
-        image.planes[1].bytes,
-        image.planes[2].bytes,
-        width,
-        height,
-        image.planes[0].bytesPerRow,
-        image.planes[1].bytesPerRow,
-        image.planes[1].bytesPerPixel ?? 1,
-      );
+      _workerSendPort!.send(<String, Object>{
+        'kind': 'yuv420',
+        'y': Uint8List.fromList(image.planes[0].bytes),
+        'u': Uint8List.fromList(image.planes[1].bytes),
+        'v': Uint8List.fromList(image.planes[2].bytes),
+        'width': width,
+        'height': height,
+        'yStride': image.planes[0].bytesPerRow,
+        'uvStride': image.planes[1].bytesPerRow,
+        'uvPixelStride': image.planes[1].bytesPerPixel ?? 1,
+        'rotate': rotateDeg,
+      });
+    } else {
+      _encodingFrame = false;
     }
-
-    if (jpeg != null && _isLive) {
-      _latestFrame = jpeg;
-      _encodedFrameCount++;
-      if (!_frameController.isClosed) {
-        _frameController.add(jpeg);
-      }
-    }
-    _encodingFrame = false;
   }
 
   Future<void> _startAudioStream() async {
@@ -230,11 +292,17 @@ class LiveCameraService extends ChangeNotifier {
     }
   }
 
-  /// Captures a full-resolution photo from the active camera without stopping live view.
+  /// Captures a high-resolution photo cleanly with FlashMode.off (no white screen flash)
+  /// unless the user manually turned the torch ON.
   Future<File?> captureHighResPhoto() async {
     final ctrl = _controller;
     if (ctrl == null || !_isLive) return null;
     try {
+      if (!_flashOn) {
+        try {
+          await ctrl.setFlashMode(FlashMode.off);
+        } catch (_) {}
+      }
       await ctrl.stopImageStream();
       final xfile = await ctrl.takePicture();
       await ctrl.startImageStream(_onCameraImage);
@@ -255,6 +323,7 @@ class LiveCameraService extends ChangeNotifier {
     _latestFrame = null;
     await _stopAudioStream();
     await _disposeCameraController();
+    await _stopWorker();
     notifyListeners();
   }
 
@@ -283,17 +352,68 @@ class LiveCameraService extends ChangeNotifier {
   }
 }
 
+void _jpegWorkerEntry(SendPort mainPort) {
+  final workerPort = ReceivePort();
+  mainPort.send(workerPort.sendPort);
+
+  workerPort.listen((msg) {
+    if (msg is! Map<String, Object>) {
+      mainPort.send(null);
+      return;
+    }
+    final kind = msg['kind'] as String;
+    final width = msg['width'] as int;
+    final height = msg['height'] as int;
+    final rotate = (msg['rotate'] as int?) ?? 0;
+
+    Uint8List? jpeg;
+    if (kind == 'bgra') {
+      jpeg = encodeBgraToJpeg(
+        msg['bytes'] as Uint8List,
+        width,
+        height,
+        msg['rowStride'] as int,
+        rotateDegrees: rotate,
+      );
+    } else if (kind == 'nv12') {
+      jpeg = encodeNv12ToJpeg(
+        msg['y'] as Uint8List,
+        msg['uv'] as Uint8List,
+        width,
+        height,
+        msg['yStride'] as int,
+        msg['uvStride'] as int,
+        rotateDegrees: rotate,
+      );
+    } else if (kind == 'yuv420') {
+      jpeg = _encodeYuv420ToJpeg(
+        msg['y'] as Uint8List,
+        msg['u'] as Uint8List,
+        msg['v'] as Uint8List,
+        width,
+        height,
+        msg['yStride'] as int,
+        msg['uvStride'] as int,
+        msg['uvPixelStride'] as int,
+        rotateDegrees: rotate,
+      );
+    }
+    mainPort.send(jpeg);
+  });
+}
+
 Uint8List? encodeBgraToJpeg(
   Uint8List bytes,
   int width,
   int height,
-  int bytesPerRow,
-) {
+  int bytesPerRow, {
+  int rotateDegrees = 0,
+}) {
   try {
     final step = width > 960 ? 2 : 1;
     final outW = width ~/ step;
     final outH = height ~/ step;
-    final out = img.Image(width: outW, height: outH);
+    var out = img.Image(width: outW, height: outH);
     for (var oy = 0; oy < outH; oy++) {
       final rowOffset = (oy * step) * bytesPerRow;
       for (var ox = 0; ox < outW; ox++) {
@@ -302,7 +422,10 @@ Uint8List? encodeBgraToJpeg(
         out.setPixelRgb(ox, oy, bytes[idx + 2], bytes[idx + 1], bytes[idx]);
       }
     }
-    return Uint8List.fromList(img.encodeJpg(out, quality: 80));
+    if (rotateDegrees != 0) {
+      out = img.copyRotate(out, angle: rotateDegrees);
+    }
+    return Uint8List.fromList(img.encodeJpg(out, quality: 78));
   } catch (_) {
     return null;
   }
@@ -314,13 +437,14 @@ Uint8List? encodeNv12ToJpeg(
   int width,
   int height,
   int yRowStride,
-  int uvRowStride,
-) {
+  int uvRowStride, {
+  int rotateDegrees = 0,
+}) {
   try {
     final step = width > 960 ? 2 : 1;
     final outW = width ~/ step;
     final outH = height ~/ step;
-    final out = img.Image(width: outW, height: outH);
+    var out = img.Image(width: outW, height: outH);
     for (var oy = 0; oy < outH; oy++) {
       final sy = oy * step;
       final yRow = sy * yRowStride;
@@ -341,7 +465,10 @@ Uint8List? encodeNv12ToJpeg(
         out.setPixelRgb(ox, oy, r, g, b);
       }
     }
-    return Uint8List.fromList(img.encodeJpg(out, quality: 80));
+    if (rotateDegrees != 0) {
+      out = img.copyRotate(out, angle: rotateDegrees);
+    }
+    return Uint8List.fromList(img.encodeJpg(out, quality: 78));
   } catch (_) {
     return null;
   }
@@ -355,10 +482,11 @@ Uint8List? _encodeYuv420ToJpeg(
   int height,
   int yRowStride,
   int uvRowStride,
-  int uvPixelStride,
-) {
+  int uvPixelStride, {
+  int rotateDegrees = 0,
+}) {
   try {
-    final out = img.Image(width: width, height: height);
+    var out = img.Image(width: width, height: height);
     for (var y = 0; y < height; y++) {
       final uvRow = (y >> 1) * uvRowStride;
       final yRow = y * yRowStride;
@@ -375,7 +503,10 @@ Uint8List? _encodeYuv420ToJpeg(
         out.setPixelRgb(x, y, r, g, b);
       }
     }
-    return Uint8List.fromList(img.encodeJpg(out, quality: 84));
+    if (rotateDegrees != 0) {
+      out = img.copyRotate(out, angle: rotateDegrees);
+    }
+    return Uint8List.fromList(img.encodeJpg(out, quality: 78));
   } catch (_) {
     return null;
   }

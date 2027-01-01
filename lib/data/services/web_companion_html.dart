@@ -434,26 +434,30 @@ String buildWebCompanionHtml({
     .pin-input:focus { border-color: var(--accent); background: #fff; }
     .pin-error { color: #FF3B30; font-size: 12px; min-height: 18px; margin-bottom: 8px; }
 
-    /* Live HD Camera Player */
+    /* Live HD Camera Player — full portrait & landscape support with zero cropping */
     .cam-card { display: block; }
     .cam-viewport {
       position: relative;
       width: 100%;
+      min-height: 260px;
+      max-height: 540px;
       background: #0B0B0D;
       border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--border);
-      aspect-ratio: 16 / 9;
       display: none;
       place-items: center;
       margin-bottom: 12px;
     }
     .cam-viewport.active { display: grid; }
     .cam-viewport img, .cam-viewport video {
-      width: 100%;
-      height: 100%;
+      max-width: 100%;
+      max-height: 540px;
+      width: auto;
+      height: auto;
       object-fit: contain;
       display: block;
+      transition: transform 0.18s ease;
     }
     .pc-cam-help {
       display: none;
@@ -610,6 +614,7 @@ String buildWebCompanionHtml({
             <button id="pcShareCamBtn" class="btn btn-primary">PC Kamerasını iPhone'a Paylaş</button>
             <button id="camAudioBtn" class="btn" style="display:none;">Ses Aç</button>
             <button id="camFlipBtn" class="btn" style="display:none;">Çevir</button>
+            <button id="camRotateBtn" class="btn" style="display:none;">Döndür</button>
             <button id="camFlashBtn" class="btn" style="display:none;">Flaş</button>
             <button id="camSnapBtn" class="btn" style="display:none;">HD Fotoğraf Çek</button>
             <button id="camFsBtn" class="btn" style="display:none;margin-left:auto;">Tam Ekran</button>
@@ -773,6 +778,7 @@ String buildWebCompanionHtml({
       const vp = document.getElementById('camViewport');
       const audioBtn = document.getElementById('camAudioBtn');
       const flipBtn = document.getElementById('camFlipBtn');
+      const rotBtn = document.getElementById('camRotateBtn');
       const flashBtn = document.getElementById('camFlashBtn');
       const snapBtn = document.getElementById('camSnapBtn');
       const fsBtn = document.getElementById('camFsBtn');
@@ -781,7 +787,7 @@ String buildWebCompanionHtml({
       camPhoneAudio = !!phoneAudio;
 
       const showStyle = camLive ? 'inline-flex' : 'none';
-      [audioBtn, flipBtn, flashBtn, snapBtn, fsBtn].forEach((b) => {
+      [audioBtn, flipBtn, rotBtn, flashBtn, snapBtn, fsBtn].forEach((b) => {
         if (b) b.style.display = showStyle;
       });
 
@@ -811,6 +817,7 @@ String buildWebCompanionHtml({
       const isTr = currentLang === 'tr';
       document.getElementById('camLabel').textContent = isTr ? 'Canlı HD Kamera' : 'Live HD Camera';
       flipBtn.textContent = isTr ? 'Çevir' : 'Flip';
+      if (rotBtn) rotBtn.textContent = isTr ? 'Döndür' : 'Rotate';
       flashBtn.textContent = isTr ? 'Flaş' : 'Flash';
       snapBtn.textContent = isTr ? 'HD Fotoğraf Çek' : 'Capture HD Photo';
       fsBtn.textContent = isTr ? 'Tam Ekran' : 'Fullscreen';
@@ -962,6 +969,12 @@ String buildWebCompanionHtml({
     document.getElementById('camAudioBtn').addEventListener('click', () => {
       if (pcAudioListening) stopPcAudio();
       else startPcAudio();
+    });
+    let camRotateAngle = 0;
+    document.getElementById('camRotateBtn').addEventListener('click', () => {
+      camRotateAngle = (camRotateAngle + 90) % 360;
+      const img = document.getElementById('camImg');
+      if (img) img.style.transform = 'rotate(' + camRotateAngle + 'deg)';
     });
     document.getElementById('camFlipBtn').addEventListener('click', () => sendCamControl('flip'));
     document.getElementById('camFlashBtn').addEventListener('click', () => sendCamControl('flash'));
