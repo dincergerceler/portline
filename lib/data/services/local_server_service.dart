@@ -12,17 +12,23 @@ import '../../domain/models/app_settings.dart';
 import '../../domain/models/clipboard_entry.dart';
 import '../../domain/models/transfer_item.dart';
 import '../../ui/core/l10n/app_strings.dart';
+import 'live_camera_service.dart';
 import 'web_companion_html.dart';
 
 typedef ServerStateCallback = void Function();
+typedef RemoteSnapCallback = Future<void> Function();
 
 class LocalServerService {
   HttpServer? _server;
   final Set<WebSocket> _sockets = {};
+  final Set<WebSocket> _audioSockets = {};
   final List<TransferItem> _files = [];
   final List<ClipboardEntry> _clipboard = [];
 
   AppSettings _settings = const AppSettings();
+  LiveCameraService? _cameraService;
+  StreamSubscription<Uint8List>? _audioBroadcastSub;
+  RemoteSnapCallback? onRemoteSnapRequested;
   Uint8List? _appIconBytes;
   String _localIp = '127.0.0.1';
   int _activePort = 8420;
@@ -30,6 +36,22 @@ class LocalServerService {
   String? _lastError;
   bool _isRebinding = false;
   ServerStateCallback? onStateChanged;
+
+  void attachCameraService(LiveCameraService camera) {
+    _cameraService = camera;
+    _audioBroadcastSub?.cancel();
+    _audioBroadcastSub = camera.audioStream.listen((pcmChunk) {
+      if (_audioSockets.isEmpty) return;
+      for (final ws in _audioSockets.toList()) {
+        try {
+          ws.add(pcmChunk);
+        } catch (_) {
+          _audioSockets.remove(ws);
+        }
+      }
+    });
+    camera.addListener(_broadcastState);
+  }
 
   void setAppIconBytes(Uint8List bytes) {
     _appIconBytes = bytes;
@@ -173,6 +195,12 @@ class LocalServerService {
       } catch (_) {}
     }
     _sockets.clear();
+    for (final socket in _audioSockets.toList()) {
+      try {
+        await socket.close();
+      } catch (_) {}
+    }
+    _audioSockets.clear();
     if (_server != null) {
       await _server!.close(force: true);
       _server = null;
@@ -296,6 +324,10 @@ class LocalServerService {
           'deviceName': _settings.deviceName,
           'pinRequired': _settings.pinEnabled,
           'lang': AppStrings.resolveLanguageCode(_settings.languageCode),
+          'cameraLive': _cameraService?.isLive ?? false,
+          'cameraAudio': _cameraService?.audioEnabled ?? false,
+          'cameraFlash': _cameraService?.flashOn ?? false,
+          'cameraFront': _cameraService?.isFrontCamera ?? false,
           'version': '1.0.0',
         });
         return;
@@ -341,6 +373,91 @@ class LocalServerService {
       if (!_isAuthorized(req)) {
         req.response.statusCode = HttpStatus.unauthorized;
         await _sendJson(req, {'error': 'PIN required'});
+        return;
+      }
+
+      if (path == '/ws/audio') {
+        if (!_isAuthorized(req)) {
+          req.response.statusCode = HttpStatus.unauthorized;
+          await req.response.close();
+          return;
+        }
+        final socket = await WebSocketTransformer.upgrade(req);
+        _audioSockets.add(socket);
+        socket.listen(
+          (_) {},
+          onDone: () => _audioSockets.remove(socket),
+          onError: (_) => _audioSockets.remove(socket),
+        );
+        return;
+      }
+
+      if (path == '/api/camera/stream' && req.method == 'GET') {
+        if (!_isAuthorized(req)) {
+          req.response.statusCode = HttpStatus.unauthorized;
+          await req.response.close();
+          return;
+        }
+        final cam = _cameraService;
+        if (cam == null || !cam.isLive) {
+          req.response.statusCode = HttpStatus.serviceUnavailable;
+          await req.response.close();
+          return;
+        }
+        req.response.bufferOutput = false;
+        req.response.headers.set(
+          HttpHeaders.contentTypeHeader,
+          'multipart/x-mixed-replace; boundary=portlineframe',
+        );
+        req.response.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+        req.response.headers.set(HttpHeaders.connectionHeader, 'keep-alive');
+
+        void writeFrame(Uint8List jpeg) {
+          try {
+            req.response.write(
+              '--portlineframe\r\n'
+              'Content-Type: image/jpeg\r\n'
+              'Content-Length: ${jpeg.length}\r\n\r\n',
+            );
+            req.response.add(jpeg);
+            req.response.write('\r\n');
+          } catch (_) {}
+        }
+
+        if (cam.latestFrame != null) {
+          writeFrame(cam.latestFrame!);
+        }
+        final sub = cam.frameStream.listen(writeFrame);
+        try {
+          await req.response.done;
+        } catch (_) {} finally {
+          await sub.cancel();
+        }
+        return;
+      }
+
+      if (path == '/api/camera/control' && req.method == 'POST') {
+        if (!_isAuthorized(req)) {
+          req.response.statusCode = HttpStatus.unauthorized;
+          await _sendJson(req, {'error': 'PIN required'});
+          return;
+        }
+        final body = await utf8.decoder.bind(req).join();
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        final action = (data['action'] ?? '').toString();
+        final cam = _cameraService;
+        if (cam != null && cam.isLive) {
+          if (action == 'flip') {
+            await cam.flipCamera();
+          } else if (action == 'flash') {
+            await cam.toggleFlash();
+          } else if (action == 'toggleAudio') {
+            await cam.toggleAudio();
+          } else if (action == 'snap' && onRemoteSnapRequested != null) {
+            await onRemoteSnapRequested!();
+          }
+        }
+        await _sendJson(req, {'ok': true});
         return;
       }
 
@@ -513,6 +630,10 @@ class LocalServerService {
     return jsonEncode({
       'lang': AppStrings.resolveLanguageCode(_settings.languageCode),
       'deviceName': _settings.deviceName,
+      'cameraLive': _cameraService?.isLive ?? false,
+      'cameraAudio': _cameraService?.audioEnabled ?? false,
+      'cameraFlash': _cameraService?.flashOn ?? false,
+      'cameraFront': _cameraService?.isFrontCamera ?? false,
       'files': _files.map((e) => e.toJson()).toList(),
       'clipboard': _clipboard.map((e) => e.toJson()).toList(),
     });

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/portline_theme.dart';
+import '../../camera/views/camera_view.dart';
 import '../../clipboard/views/clipboard_view.dart';
 import '../../settings/views/settings_view.dart';
 import '../../transfer/views/transfer_view.dart';
@@ -30,12 +31,14 @@ class _HomeShellState extends State<HomeShell> {
 
         final titles = [
           strings.appTitle,
+          strings.navCamera,
           strings.navClipboard,
           strings.navSettings,
         ];
 
         final pages = [
           TransferView(viewModel: widget.viewModel, strings: strings),
+          CameraView(viewModel: widget.viewModel, strings: strings),
           ClipboardView(viewModel: widget.viewModel, strings: strings),
           SettingsView(viewModel: widget.viewModel, strings: strings),
         ];
@@ -107,17 +110,24 @@ class _HomeShellState extends State<HomeShell> {
                           onTap: () => setState(() => _index = 0),
                         ),
                         _NavTab(
+                          icon: CupertinoIcons.videocam,
+                          label: strings.navCamera,
+                          selected: _index == 1,
+                          liveDot: widget.viewModel.cameraService.isLive,
+                          onTap: () => setState(() => _index = 1),
+                        ),
+                        _NavTab(
                           icon: CupertinoIcons.doc_on_clipboard,
                           label: strings.navClipboard,
-                          selected: _index == 1,
+                          selected: _index == 2,
                           badge: widget.viewModel.clipboard.length,
-                          onTap: () => setState(() => _index = 1),
+                          onTap: () => setState(() => _index = 2),
                         ),
                         _NavTab(
                           icon: CupertinoIcons.slider_horizontal_3,
                           label: strings.navSettings,
-                          selected: _index == 2,
-                          onTap: () => setState(() => _index = 2),
+                          selected: _index == 3,
+                          onTap: () => setState(() => _index = 3),
                         ),
                       ],
                     ),
@@ -139,6 +149,7 @@ class _NavTab extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.badge = 0,
+    this.liveDot = false,
   });
 
   final IconData icon;
@@ -146,6 +157,7 @@ class _NavTab extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final int badge;
+  final bool liveDot;
 
   @override
   Widget build(BuildContext context) {
@@ -162,7 +174,20 @@ class _NavTab extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 Icon(icon, size: 20, color: color),
-                if (badge > 0)
+                if (liveDot)
+                  Positioned(
+                    right: -5,
+                    top: -2,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF3B30),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  )
+                else if (badge > 0)
                   Positioned(
                     right: -8,
                     top: -4,

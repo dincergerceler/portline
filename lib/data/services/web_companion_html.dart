@@ -433,6 +433,56 @@ String buildWebCompanionHtml({
     }
     .pin-input:focus { border-color: var(--accent); background: #fff; }
     .pin-error { color: #FF3B30; font-size: 12px; min-height: 18px; margin-bottom: 8px; }
+
+    /* Live HD Camera Player */
+    .cam-card { display: none; }
+    .cam-card.active { display: block; }
+    .cam-viewport {
+      position: relative;
+      width: 100%;
+      background: #0B0B0D;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      aspect-ratio: 16 / 9;
+      display: grid;
+      place-items: center;
+    }
+    .cam-viewport img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .cam-live-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0,0,0,0.72);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cam-live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #FF3B30;
+    }
+    .cam-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
   </style>
 </head>
 <body>
@@ -524,6 +574,24 @@ String buildWebCompanionHtml({
       </div>
 
       <div class="right-col">
+        <section id="camCard" class="card cam-card">
+          <div class="section-label">
+            <span id="camLabel">Canlı HD Kamera</span>
+            <span style="font-family:var(--mono);">720p • Wi-Fi</span>
+          </div>
+          <div id="camViewport" class="cam-viewport">
+            <img id="camImg" alt="Live Camera" />
+            <div class="cam-live-badge"><span class="cam-live-dot"></span>LIVE • HD</div>
+          </div>
+          <div class="cam-controls">
+            <button id="camAudioBtn" class="btn">Ses Aç</button>
+            <button id="camFlipBtn" class="btn">Çevir</button>
+            <button id="camFlashBtn" class="btn">Flaş</button>
+            <button id="camSnapBtn" class="btn btn-primary">HD Fotoğraf Çek</button>
+            <button id="camFsBtn" class="btn" style="margin-left:auto;">Tam Ekran</button>
+          </div>
+        </section>
+
         <section class="card">
           <div class="section-label">
             <span id="filesLabel">Paylaşılan Dosyalar</span>
@@ -636,6 +704,116 @@ String buildWebCompanionHtml({
     let lastClipboard = [];
     let wsOpen = false;
     let pollTimer = null;
+    let camLive = false;
+    let camPhoneAudio = false;
+    let pcAudioListening = false;
+    let audioWs = null;
+    let audioCtx = null;
+    let audioNextTime = 0;
+
+    function updateCameraUi(isLive, phoneAudio) {
+      const card = document.getElementById('camCard');
+      const img = document.getElementById('camImg');
+      const audioBtn = document.getElementById('camAudioBtn');
+      const wasLive = camLive;
+      camLive = !!isLive;
+      camPhoneAudio = !!phoneAudio;
+
+      if (camLive) {
+        card.classList.add('active');
+        if (!wasLive) {
+          const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) + '&t=' + Date.now() : '?t=' + Date.now();
+          img.src = '/api/camera/stream' + q;
+        }
+      } else {
+        card.classList.remove('active');
+        if (wasLive) {
+          img.removeAttribute('src');
+          stopPcAudio();
+        }
+      }
+
+      if (audioBtn) {
+        const isTr = currentLang === 'tr';
+        if (pcAudioListening) {
+          audioBtn.textContent = isTr ? 'Sesi Kapat' : 'Mute';
+          audioBtn.classList.add('btn-active');
+        } else {
+          audioBtn.textContent = isTr ? 'Ses Aç' : 'Unmute';
+          audioBtn.classList.remove('btn-active');
+        }
+      }
+      const isTr = currentLang === 'tr';
+      document.getElementById('camLabel').textContent = isTr ? 'Canlı HD Kamera' : 'Live HD Camera';
+      document.getElementById('camFlipBtn').textContent = isTr ? 'Çevir' : 'Flip';
+      document.getElementById('camFlashBtn').textContent = isTr ? 'Flaş' : 'Flash';
+      document.getElementById('camSnapBtn').textContent = isTr ? 'HD Fotoğraf Çek' : 'Capture HD Photo';
+      document.getElementById('camFsBtn').textContent = isTr ? 'Tam Ekran' : 'Fullscreen';
+    }
+
+    function startPcAudio() {
+      stopPcAudio();
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC({ sampleRate: 24000 });
+      audioNextTime = audioCtx.currentTime + 0.06;
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      const q = sessionPin ? '?pin=' + encodeURIComponent(sessionPin) : '';
+      audioWs = new WebSocket(proto + '://' + location.host + '/ws/audio' + q);
+      audioWs.binaryType = 'arraybuffer';
+      pcAudioListening = true;
+      audioWs.onmessage = (ev) => {
+        if (!audioCtx || !pcAudioListening) return;
+        const int16 = new Int16Array(ev.data);
+        if (!int16.length) return;
+        const float32 = new Float32Array(int16.length);
+        for (let i = 0; i < int16.length; i++) {
+          float32[i] = int16[i] / 32768.0;
+        }
+        const buf = audioCtx.createBuffer(1, float32.length, 24000);
+        buf.copyToChannel(float32, 0);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        if (audioNextTime < now) audioNextTime = now + 0.03;
+        src.start(audioNextTime);
+        audioNextTime += buf.duration;
+      };
+      audioWs.onclose = () => {
+        if (pcAudioListening && camLive) {
+          setTimeout(() => { if (pcAudioListening && camLive) startPcAudio(); }, 1500);
+        }
+      };
+      updateCameraUi(camLive, camPhoneAudio);
+    }
+
+    function stopPcAudio() {
+      pcAudioListening = false;
+      if (audioWs) { try { audioWs.close(); } catch (_) {} audioWs = null; }
+      if (audioCtx) { try { audioCtx.close(); } catch (_) {} audioCtx = null; }
+      updateCameraUi(camLive, camPhoneAudio);
+    }
+
+    async function sendCamControl(action) {
+      await fetch('/api/camera/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers() },
+        body: JSON.stringify({ action })
+      });
+    }
+
+    document.getElementById('camAudioBtn').addEventListener('click', () => {
+      if (pcAudioListening) stopPcAudio();
+      else startPcAudio();
+    });
+    document.getElementById('camFlipBtn').addEventListener('click', () => sendCamControl('flip'));
+    document.getElementById('camFlashBtn').addEventListener('click', () => sendCamControl('flash'));
+    document.getElementById('camSnapBtn').addEventListener('click', () => sendCamControl('snap'));
+    document.getElementById('camFsBtn').addEventListener('click', () => {
+      const vp = document.getElementById('camViewport');
+      if (vp && vp.requestFullscreen) vp.requestFullscreen();
+    });
 
     function t(key) {
       return (I18N[currentLang] || I18N.en)[key];
@@ -774,6 +952,7 @@ String buildWebCompanionHtml({
         if (info.lang !== currentLang || info.deviceName !== currentDevice) {
           applyLanguage(info.lang, info.deviceName);
         }
+        updateCameraUi(info.cameraLive, info.cameraAudio);
       }
       if (fRes.ok) renderFiles(await fRes.json());
       if (cRes.ok) renderClipboard(await cRes.json());
@@ -905,6 +1084,9 @@ String buildWebCompanionHtml({
         try {
           const msg = JSON.parse(ev.data);
           if (msg.lang || msg.deviceName) applyLanguage(msg.lang, msg.deviceName);
+          if (typeof msg.cameraLive === 'boolean') {
+            updateCameraUi(msg.cameraLive, msg.cameraAudio);
+          }
           if (msg.files) renderFiles(msg.files);
           if (msg.clipboard) renderClipboard(msg.clipboard);
         } catch (_) {}

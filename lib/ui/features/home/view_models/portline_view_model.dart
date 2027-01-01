@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../../data/services/live_camera_service.dart';
 import '../../../../data/services/local_server_service.dart';
 import '../../../../data/services/settings_service.dart';
 import '../../../../domain/models/app_settings.dart';
@@ -24,10 +25,16 @@ class PortlineViewModel extends ChangeNotifier {
   })  : _settingsService = settingsService,
         _serverService = serverService {
     _serverService.onStateChanged = notifyListeners;
+    _serverService.attachCameraService(_cameraService);
+    _serverService.onRemoteSnapRequested = () async {
+      await captureAndShareLivePhoto();
+    };
+    _cameraService.addListener(notifyListeners);
   }
 
   final SettingsService _settingsService;
   final LocalServerService _serverService;
+  final LiveCameraService _cameraService = LiveCameraService();
   final ImagePicker _imagePicker = ImagePicker();
 
   AppSettings _settings = const AppSettings();
@@ -46,6 +53,24 @@ class PortlineViewModel extends ChangeNotifier {
   String get localIp => _serverService.localIp;
   int get activePort => _serverService.activePort;
   bool get isHotspotMode => _serverService.isHotspotMode;
+  LiveCameraService get cameraService => _cameraService;
+
+  Future<void> startLiveCamera() async {
+    if (!_serverService.isRunning) {
+      _userStopped = false;
+      await _serverService.start(_settings);
+    }
+    await _cameraService.startLive();
+    await _syncWakelock();
+  }
+
+  Future<bool> captureAndShareLivePhoto() async {
+    final file = await _cameraService.captureHighResPhoto();
+    if (file == null) return false;
+    final prepared = await _prepareOutgoingFiles([file]);
+    await _serverService.addOutgoingFiles(prepared);
+    return true;
+  }
   int get connectedClients => _serverService.connectedClients;
   String? get lastError => _serverService.lastError;
   List<TransferItem> get files => _serverService.files;
@@ -306,6 +331,8 @@ class PortlineViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _cameraService.removeListener(notifyListeners);
+    _cameraService.dispose();
     WakelockPlus.disable().catchError((_) {});
     _serverService.stop(notify: false);
     super.dispose();
