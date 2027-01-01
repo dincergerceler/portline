@@ -88,11 +88,14 @@ class TransferView extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '${viewModel.connectedClients} ${strings.connectedDevices}',
+                      viewModel.connectedPcName ??
+                          '${viewModel.connectedClients} ${strings.connectedDevices}',
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: c.inkSecondary,
+                        fontWeight: FontWeight.w600,
+                        color: viewModel.connectedPcName != null
+                            ? c.ink
+                            : c.inkSecondary,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -202,6 +205,7 @@ class TransferView extends StatelessWidget {
         LaptopDropStage(
           isRunning: running,
           connectedClients: viewModel.connectedClients,
+          connectedPcName: viewModel.connectedPcName,
           title: strings.laptopTapTitle,
           subtitle: strings.laptopTapSub,
           onTapScreen: () => _showAttachSheet(context),

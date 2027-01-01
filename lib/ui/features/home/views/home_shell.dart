@@ -43,34 +43,117 @@ class _HomeShellState extends State<HomeShell> {
           SettingsView(viewModel: widget.viewModel, strings: strings),
         ];
 
+        final pcName = widget.viewModel.connectedPcName;
+
         return Scaffold(
           appBar: AppBar(
+            toolbarHeight: 62,
             title: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
                 child: Row(
                   children: [
                     if (_index == 0) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(7),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: c.border, width: 1),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.14),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
                         child: Image.asset(
                           'assets/icon/app_icon.png',
-                          width: 28,
-                          height: 28,
+                          width: 40,
+                          height: 40,
                           fit: BoxFit.cover,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                    ],
-                    Text(titles[_index]),
+                      const SizedBox(width: 11),
+                      RichText(
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontSize: 23,
+                            letterSpacing: -0.9,
+                            height: 1.0,
+                            color: c.ink,
+                          ),
+                          children: [
+                            const TextSpan(
+                              text: 'Port',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            TextSpan(
+                              text: 'line',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: c.accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else
+                      Text(
+                        titles[_index],
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                          color: c.ink,
+                        ),
+                      ),
                     const Spacer(),
                     if (_index == 0)
-                      Text(
-                        widget.viewModel.settings.deviceName,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: c.inkSecondary,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: pcName != null ? c.accentSoft : c.surfaceAlt,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: pcName != null
+                                  ? c.accent.withValues(alpha: 0.25)
+                                  : c.border,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                pcName != null
+                                    ? CupertinoIcons.desktopcomputer
+                                    : CupertinoIcons.device_phone_portrait,
+                                size: 13,
+                                color:
+                                    pcName != null ? c.accent : c.inkSecondary,
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  pcName ?? widget.viewModel.settings.deviceName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color:
+                                        pcName != null ? c.accent : c.inkSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                   ],

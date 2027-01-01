@@ -12,6 +12,7 @@ class LaptopDropStage extends StatelessWidget {
     super.key,
     required this.isRunning,
     required this.connectedClients,
+    this.connectedPcName,
     required this.title,
     required this.subtitle,
     required this.onTapScreen,
@@ -19,6 +20,7 @@ class LaptopDropStage extends StatelessWidget {
 
   final bool isRunning;
   final int connectedClients;
+  final String? connectedPcName;
   final String title;
   final String subtitle;
   final VoidCallback onTapScreen;
@@ -254,22 +256,33 @@ class LaptopDropStage extends StatelessWidget {
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Row(
+                                        mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Container(
                                             width: 5,
                                             height: 5,
                                             decoration: BoxDecoration(
-                                              color: c.accent,
+                                              color: connectedPcName != null
+                                                  ? c.statusOnline
+                                                  : c.accent,
                                               shape: BoxShape.circle,
                                             ),
                                           ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'Portline',
-                                            style: TextStyle(
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: c.ink,
+                                          const SizedBox(width: 5),
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 150,
+                                            ),
+                                            child: Text(
+                                              connectedPcName ??
+                                                  'Windows / Mac',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: c.ink,
+                                              ),
                                             ),
                                           ),
                                         ],

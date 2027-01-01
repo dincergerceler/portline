@@ -102,6 +102,7 @@ class PortlineViewModel extends ChangeNotifier {
     _serverService.stopPcCameraFromPhone();
   }
   int get connectedClients => _serverService.connectedClients;
+  String? get connectedPcName => _serverService.connectedPcName;
   String? get lastError => _serverService.lastError;
   List<TransferItem> get files => _serverService.files;
   List<ClipboardEntry> get clipboard => _serverService.clipboard;

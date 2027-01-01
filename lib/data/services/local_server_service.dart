@@ -72,6 +72,8 @@ class ActiveTransferProgress {
 class LocalServerService {
   HttpServer? _server;
   final Set<WebSocket> _sockets = {};
+  final Map<WebSocket, String> _socketPcNames = {};
+  final Map<WebSocket, bool> _socketCustomName = {};
   final Set<WebSocket> _videoSockets = {};
   final Set<WebSocket> _pcVideoSockets = {};
   final StreamController<Uint8List> _pcFrameController =
@@ -119,6 +121,8 @@ class LocalServerService {
   bool get isHotspotMode => _isHotspotMode;
   String get serverUrl => 'http://$_localIp:$_activePort';
   int get connectedClients => _sockets.length;
+  String? get connectedPcName =>
+      _socketPcNames.isEmpty ? null : _socketPcNames.values.last;
   bool get isPcCameraLive => _pcVideoSockets.isNotEmpty;
   Uint8List? get latestPcFrame => _latestPcFrame;
   Stream<Uint8List> get pcFrameStream => _pcFrameController.stream;
@@ -273,6 +277,8 @@ class LocalServerService {
       } catch (_) {}
     }
     _sockets.clear();
+    _socketPcNames.clear();
+    _socketCustomName.clear();
     for (final socket in _videoSockets.toList()) {
       try {
         await socket.close();
@@ -491,16 +497,41 @@ class LocalServerService {
         }
         final socket = await WebSocketTransformer.upgrade(req);
         _sockets.add(socket);
+        final remoteAddr = req.connectionInfo?.remoteAddress;
+        if (remoteAddr != null) {
+          _resolveClientHostname(socket, remoteAddr);
+        }
         onStateChanged?.call();
         socket.add(_encodedState());
         socket.listen(
-          (_) {},
+          (raw) {
+            if (raw is String) {
+              try {
+                final data = jsonDecode(raw) as Map<String, dynamic>;
+                if (data['action'] == 'clientHello') {
+                  final incoming = (data['name'] ?? '').toString().trim();
+                  final isCustom = data['custom'] == true;
+                  if (incoming.isNotEmpty) {
+                    if (isCustom || !_socketPcNames.containsKey(socket)) {
+                      _socketPcNames[socket] = incoming;
+                      _socketCustomName[socket] = isCustom;
+                      onStateChanged?.call();
+                    }
+                  }
+                }
+              } catch (_) {}
+            }
+          },
           onDone: () {
             _sockets.remove(socket);
+            _socketPcNames.remove(socket);
+            _socketCustomName.remove(socket);
             onStateChanged?.call();
           },
           onError: (_) {
             _sockets.remove(socket);
+            _socketPcNames.remove(socket);
+            _socketCustomName.remove(socket);
             onStateChanged?.call();
           },
         );
@@ -959,6 +990,29 @@ class LocalServerService {
         _sockets.remove(socket);
       }
     }
+  }
+
+  Future<void> _resolveClientHostname(
+    WebSocket socket,
+    InternetAddress addr,
+  ) async {
+    try {
+      final rev = await addr.reverse().timeout(const Duration(seconds: 2));
+      var host = rev.host.trim();
+      if (host.isEmpty || host == addr.address) return;
+      for (final suffix in const ['.local', '.lan', '.home', '.localdomain']) {
+        if (host.toLowerCase().endsWith(suffix)) {
+          host = host.substring(0, host.length - suffix.length);
+          break;
+        }
+      }
+      if (host.isNotEmpty &&
+          _sockets.contains(socket) &&
+          _socketCustomName[socket] != true) {
+        _socketPcNames[socket] = host;
+        onStateChanged?.call();
+      }
+    } catch (_) {}
   }
 
   Future<void> _sendJson(HttpRequest req, Object data) async {

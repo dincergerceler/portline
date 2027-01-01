@@ -59,17 +59,28 @@ String buildWebCompanionHtml({
       gap: 16px;
       flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
     .brand-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 9px;
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
       object-fit: cover;
       display: block;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
     }
-    .brand-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
-    .brand-sub { font-size: 12px; color: var(--ink-muted); }
+    .brand-title {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+    .brand-title .brand-accent {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .brand-sub { font-size: 12.5px; color: var(--ink-muted); margin-top: 2px; }
     .status-pill {
       display: inline-flex; align-items: center; gap: 8px;
       background: var(--surface); border: 1px solid var(--border);
@@ -674,7 +685,7 @@ String buildWebCompanionHtml({
       <div class="brand">
         <img src="/favicon.png" class="brand-icon" alt="Portline" />
         <div>
-          <div class="brand-title">Portline</div>
+          <div class="brand-title">Port<span class="brand-accent">line</span></div>
           <div id="brandSub" class="brand-sub">$safeDevice • Yerel Wi-Fi Köprüsü</div>
         </div>
       </div>
@@ -1568,6 +1579,19 @@ String buildWebCompanionHtml({
         wsOpen = true;
         led.classList.remove('offline');
         st.textContent = t('connected');
+        try {
+          const savedPcName = localStorage.getItem('portlinePcName');
+          let detected = 'Windows PC';
+          const ua = navigator.userAgent || '';
+          if (/Macintosh|Mac OS/i.test(ua)) detected = 'Mac';
+          else if (/Linux/i.test(ua)) detected = 'Linux PC';
+          else if (/Windows NT 10/i.test(ua)) detected = 'Windows PC';
+          ws.send(JSON.stringify({
+            action: 'clientHello',
+            name: savedPcName || detected,
+            custom: !!savedPcName
+          }));
+        } catch (_) {}
         refreshAll();
       };
       ws.onclose = () => {
