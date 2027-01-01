@@ -7,6 +7,7 @@ import 'ui/core/theme/portline_theme.dart';
 import 'ui/features/home/view_models/portline_view_model.dart';
 import 'ui/features/home/views/home_shell.dart';
 import 'ui/features/onboarding/views/onboarding_view.dart';
+import 'ui/features/splash/views/launch_intro_view.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,7 @@ class PortlineApp extends StatefulWidget {
 
 class _PortlineAppState extends State<PortlineApp> with WidgetsBindingObserver {
   late final PortlineViewModel _viewModel;
+  bool _introDone = false;
 
   @override
   void initState() {
@@ -64,12 +66,16 @@ class _PortlineAppState extends State<PortlineApp> with WidgetsBindingObserver {
                 strings.isRtl ? TextDirection.rtl : TextDirection.ltr,
             child: child ?? const SizedBox.shrink(),
           ),
-          home: _viewModel.showOnboarding
-              ? OnboardingView(
-                  strings: strings,
-                  onComplete: _viewModel.completeOnboarding,
+          home: !_introDone
+              ? LaunchIntroView(
+                  onFinished: () => setState(() => _introDone = true),
                 )
-              : HomeShell(viewModel: _viewModel),
+              : _viewModel.showOnboarding
+                  ? OnboardingView(
+                      strings: strings,
+                      onComplete: _viewModel.completeOnboarding,
+                    )
+                  : HomeShell(viewModel: _viewModel),
         );
       },
     );
